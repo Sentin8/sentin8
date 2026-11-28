@@ -741,6 +741,199 @@ Cross-service flows: `sentin8-e2e` (Playwright, UI-only per AGENTS.md).
 
 - (D7 owner-API conversions) - see the split design.
 
+## 10. The AI-First Programme - cross-service design
+
+The agent plane (`sentin8:ai`) shipped its first complete slice: a bounded
+multi-turn loop with native tool calling, human approval, per-iteration
+budgets, holder-scoped conversations, and provider credentials resolved
+through Sentin8:Secrets. This section is the **programme** view: the
+capabilities an enterprise AI platform is expected to offer, which of them
+the platform owns, how each lands on the existing planes, and in what order.
+Per-service detail lives in each service's `DESIGN.md`; this section states
+the cross-service contract and the sequencing, and is the entry point for
+the work.
+
+### 10.1 Design rules this programme must not break
+
+Every item below is constrained by the platform's existing laws. They are
+restated here because an AI feature is the easiest place to violate them
+quietly:
+
+1. **No per-request cross-service calls in a handler.** New edges are one-way
+   and seed on cold start or cache miss - never inside a request handler
+   (AGENTS.md rule 3). An agent loop that calls another service to answer is a
+   design defect, not a feature.
+2. **Owner-first data access.** A service reads its own schema. Cross-schema
+   reads are declared `cross_schema_grants`, never blanket grants
+   (principles §6.6a).
+3. **The event is the default trigger.** A reaction to a domain change is a
+   Bus event consumed by its owner. An internal HTTP endpoint is reserved for
+   synchronous read-your-writes, blocking validation, and the proxy-back
+   contracts (AGENTS.md "event-driven execution").
+4. **Shield decides, the scope claim pre-filters.** No AI capability may
+   authorize itself in Rust. A new gate is a policy set, evaluated live
+   (principles §5.2).
+5. **`env_id` is the sole tenant key; RLS is mandatory and forced.** New AI
+   tables are holder-scoped or env-scoped and carry
+   `FORCE ROW LEVEL SECURITY` (principles §4.3).
+6. **Secrets are references.** Model credentials, MCP server credentials, and
+   webhook signing secrets are `secrets://` references resolved per use
+   (ai `DESIGN.md` §4.6).
+7. **Target state only.** No phase flags, no `_V2` toggles, no transitional
+   defaults (AGENTS.md "target state only").
+
+### 10.2 The capability map
+
+Each column names the owning service and the plane the capability rides on.
+"No new service" is a deliberate outcome: the platform's four platonic planes
+already carry this work.
+
+```mermaid
+graph TD
+    subgraph AI["sentin8:ai - the agent plane"]
+        LOOP["bounded agent loop<br/>(turns, tools, approvals)"]
+        EVAL["evaluation plane"]
+        MEM["memory plane"]
+        RES["residency gate"]
+        SCHEMA["structured output"]
+        COST["cost attribution"]
+    end
+    subgraph EDGE["protocol edges"]
+        MCP["MCP client (egress)"]
+        MCPI["MCP server (ingress)"]
+        A2A["A2A facade"]
+    end
+    subgraph PLATFORM["platform planes"]
+        FUNC["sentin8:func<br/>tool execution"]
+        FLOW["sentin8:flow<br/>composition"]
+        BFF["sentin8:bff<br/>SSE delivery"]
+        BUS["sentin8:bus<br/>change signals"]
+        SHIELD["Shield<br/>authorization"]
+        SEC["sentin8:secrets<br/>credentials"]
+        STAT["sentin8:stat<br/>metrics"]
+    end
+    LOOP --> FUNC
+    LOOP --> FLOW
+    LOOP --> SCHEMA
+    LOOP --> RES
+    LOOP --> COST
+    LOOP --> MCP
+    MCP --> FUNC
+    MCPI --> FUNC
+    A2A --> LOOP
+    LOOP -.->|turn:delta| BFF
+    LOOP -->|run:completed| BUS
+    BUS -.->|consume| MEM
+    BUS -.->|consume| COST
+    RES --> SHIELD
+    MCP --> SEC
+    EVAL --> LOOP
+    COST --> STAT
+```
+
+| # | Capability | Owner | Plane | New service |
+|---|---|---|---|---|
+| 1 | MCP egress (consume external tool servers) | `ai` | tool registry + `secrets` | no |
+| 2 | MCP ingress (platform as an MCP server) | `func` | tool execution | no |
+| 3 | Token-level agent streaming | `ai` + `bff` | Bus SSE | no |
+| 4 | Data residency per provider | `ai` | Shield policy | no |
+| 5 | Multi-agent composition | `flow` | composition | no |
+| 6 | Agent interop (A2A) | `ai` | protocol facade | no |
+| 7 | Long-term memory | `ai` | Bus consumer + pgvector | no |
+| 8 | Evaluation practice (judge + CI gate) | `ai` | inference | no |
+| 9 | AI Act evidence pack | `ai` | audit journal | no |
+| 10 | Injection defence (layered) | `ai` | tool boundary | no |
+| 11 | Cost attribution and chargeback | `ai` + `bill8` | Bus + billing API | no |
+| 12 | OTLP observability | SDK middleware | traces | no |
+
+### 10.3 Sequencing and the reason for the order
+
+The order is a dependency order, not a value ranking. Each step's reason is
+"what breaks if this comes first".
+
+```mermaid
+flowchart LR
+    A["12. structured output<br/>12. streaming deltas"] --> B["1. MCP egress"]
+    B --> C["8. evaluation"]
+    C --> D["4. residency"]
+    D --> E["7. memory"]
+    E --> F["5/6. multi-agent + A2A"]
+    F --> G["9/11/12. evidence, billing, OTel"]
+    B --> H["2. MCP ingress"]
+```
+
+1. **Structured output + streaming deltas** first: both are small, both fix a
+   place where the platform currently reports something it does not do, and
+   neither depends on anything else.
+2. **MCP egress** next: it changes the *tool surface*, which everything
+   downstream assumes is stable.
+3. **Evaluation** after the surface settles: judge metrics over a moving tool
+   set are meaningless.
+4. **Residency** before **memory**: retrieval must not be able to cross a
+   border that the provider gate forbids.
+5. **Memory** before **multi-agent**: a delegating agent needs the context it
+   inherits to be correct.
+6. **Multi-agent / A2A** last among the capabilities: it exposes everything
+   above to external partners, so it must not ship over an unstable contract.
+7. **Evidence, billing, OTel** are projections of data the earlier steps
+   produce. They are cheap once the data exists and untestable before it.
+
+**MCP ingress is sequenced early despite low value-ranking** because it is the
+cheapest expression of the platform's differentiator: an external agent's tool
+call arrives as a Shield-authorized, RLS-scoped, audit-journaled operation
+(§10.4).
+
+### 10.4 Why this is an AI platform and not a model wrapper
+
+The differentiator is not the loop - every framework has one. It is that the
+agent plane lives *inside* an authorization and tenancy substrate:
+
+| Property | Consequence |
+|---|---|
+| Every tool call is a Shield decision against live roles | Revoking a role revokes the agent's ability mid-conversation, with no token reissue |
+| Every tool call writes `ai.tool_calls` + `ai.audit_journal` | "What did the agent do, on whose authority" is a query, not an investigation |
+| Conversations and memory are holder-scoped under forced RLS | One user's agent cannot read another's history, even with a valid token |
+| Provider credentials are `secrets://` references | No key material in any table, log, or event |
+| Approvals are a runtime gate, not a policy document | Human oversight is *enforced*, which is what makes the AI Act evidence real (§10.5) |
+
+The programme's job is to make that differential **legible** - through MCP
+ingress, an A2A facade, and an evidence pack - rather than latent.
+
+### 10.5 What "AI-first enterprise" obliges, and what this platform already has
+
+| Obligation | Where it lives today | Gap |
+|---|---|---|
+| Identifiable subject for every AI action | `ai.runs.agent_token_jti` = caller `jti`; audit `act` chain | - |
+| Human oversight (enforced) | `ai.approvals` + `AwaitingApproval` stop reason | evidence export |
+| Data minimisation | `strip_pii_deep` on tool results | outbound prompt redaction |
+| Purpose limitation | `ai.agents` bound to one prompt + tool set + policy | model card per agent |
+| Record-keeping | `ai.audit_journal` (never pruned) | Annex IV report |
+| Accuracy and robustness | `ai.evaluations` (exact/substring only) | judge metrics + regression baseline |
+| Transparency | prompt registry is versioned and immutable | agent card surfacing |
+
+The pattern is consistent: **the substrate is built, the reporting is not.**
+That is why §10.3's tail is cheap and why the head is where the risk sits.
+
+### 10.6 Known cross-service defects this programme closes
+
+Recorded here because they are the reason two items are P0 rather than
+feature work:
+
+- **`sentin8:ai:turn:delta` is emitted into the void.** The event reaches the
+  Bus; the BFF's stream-family map (`subscribe/mod.rs`
+  `event_type_to_stream_family`) has no `"ai"` arm, so `is_bus_sourced`
+  returns false and the relay drops it. The BFF `DESIGN.md` §4 "Subscriptions"
+  already documents the intended path. The code does not implement it.
+- **The agent loop ignores `output_schema`.** `/v1/chat` validates the
+  response against the prompt's schema; `conversation.rs` and `turn.rs`
+  contain no reference to it. A tenant that configures a schema on an agent
+  prompt receives unvalidated prose, silently.
+- **Delta fan-out is tenant-wide, not run-scoped.** The Bus consumer's
+  per-user filter keys on a `user_id` field; `turn:delta` carries `run_id` and
+  `conversation_id` but no `user_id`, so a user-scoped event would reach every
+  session in the env. The first delivery step must add run-scoped routing
+  (see `sentin8:bff` `DESIGN.md` §4).
+
 ---
 
 **Architecture & Design:** sentin8 and its underlying concepts were designed by [Hamid Jahanzad](https://www.linkedin.com/in/hamidjahanzad/).
