@@ -45,6 +45,38 @@
 | Vertical data | per-vertical databases (enroll-created, on the shared PG instance) |
 | Dev infrastructure for vertical groups | provided by THIS group (`docker-compose.yml`, §2.2.1) |
 
+## 3.1 How the business packages its domains - Verticals and Extensions
+
+The company ships two kinds of domain on top of one platform. The technical
+definition is `DESIGN.md` §1.1; this is the business view.
+
+| Concept | Business meaning | Who buys or uses it |
+|---|---|---|
+| **Sentin8** | The platform the company sells access to: identity, certificates, eventing, storage, audit, AI | Everyone - it is the product's foundation |
+| **Vertical** | A product line for a market outside the company, with its own brand, customers and regulator | External customers |
+| **Extension** | A domain the company uses to run its own operation - it is not sold into a market | The company itself, as operator |
+
+**The business rule behind the split.** An Extension is not a smaller Vertical
+and not a prototype: it is a domain whose value is realised internally. Serv8
+(IT service management) is the reference Extension - the operator runs its
+delivered services through it. Bank8 (banking) is the reference Vertical - the
+company sells it to a bank.
+
+**What this changes in practice:**
+
+- Both kinds get the same platform guarantees (identity, RLS, audit, one
+  operator surface). A customer-facing Vertical is never "more privileged" than
+  an Extension.
+- A Vertical's roadmap is driven by its market and regulator. An Extension's
+  roadmap is driven by the company's own operating cost, so its success metric
+  is internal efficiency, not revenue.
+- Adding an Extension does not widen the platform's market footprint, so it
+  never triggers the compliance work a new Vertical does.
+
+The three naming rules that keep this unambiguous in prose (umbrella term,
+the mechanism keeps the word "vertical", tenant code is an "edge function") are
+stated once in `DESIGN.md` §1.1 and are not repeated per repository.
+
 ## 4. Business Rules & Invariants
 
 1. A vertical cannot exist without the platform: every vertical repo pins

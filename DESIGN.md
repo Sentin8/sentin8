@@ -33,6 +33,88 @@ graph TD
     CAPT -->|spawns binaries, never links| SVCS
 ```
 
+### 1.1 Domain units - Verticals and Extensions
+
+The tree has three concepts. The platform group defines them here; every other
+document references this section instead of restating it.
+
+| Concept | What it is | Who it serves |
+|---|---|---|
+| **Sentin8** | The platform: the shared plane every domain unit runs on (identity, TLS, bus, storage, shield, dash, bff, AI) | Every domain unit |
+| **Vertical** | A business domain sold as its own product line, under its own brand and regulatory regime | A market outside the company |
+| **Extension** | A domain that extends the platform's own operation rather than addressing an external market | The organisation that operates Sentin8 |
+
+The classification test is about the **market**, not the shape:
+
+> A domain unit is a **Vertical** when its customers are outside the
+> organisation operating Sentin8. It is an **Extension** when that
+> organisation is its user. Same mechanism, different market.
+
+Serv8 is the reference Extension: it is IT service management, used by the
+operator to run the services it delivers. Bank8 is the reference Vertical: it is
+banking, sold to a bank.
+
+```mermaid
+graph TD
+    subgraph PLAT["Sentin8 - the platform (shared plane)"]
+        SDK["sentin8-sdk"]
+        CORE["identity · tls · bus · storage<br/>shield · dash · bff · auth · ai"]
+    end
+    subgraph DOM["Domain units (all built by vertical init / enroll)"]
+        subgraph VERT["Verticals - external markets"]
+            B["Bank8"]
+            H["Hotel8"]
+            T["Trade8"]
+            E["Exchange8"]
+            BL["Bill8"]
+            EM["Email8"]
+            OF["OpenFin8"]
+            W["Wallet8"]
+            H8["Health8<br/>(planned)"]
+        end
+        subgraph EXT["Extensions - the operator's own operation"]
+            S["Serv8"]
+        end
+    end
+    B -->|"sentin8 facade pin only"| SDK
+    H --> SDK
+    T --> SDK
+    E --> SDK
+    BL --> SDK
+    EM --> SDK
+    OF --> SDK
+    W --> SDK
+    H8 --> SDK
+    S --> SDK
+    S -.->|"operated by the same organisation"| PLAT
+```
+
+**Kind is declared, never inferred.** The two classes are structurally
+identical - both own a database, a service set, an SDK facade, apps, and
+registration fragments, and both are created by `vertical init` / `vertical
+enroll`. Nothing in the shape of a repo reveals its class, so it is data:
+
+- the group's registration declares `"kind": "vertical" | "extension"`
+  (`VerticalRegistry::kind`, applied to every `sys.vertical_services` row at
+  enroll);
+- the documentation declares it in the unit's doc titles, e.g.
+  `# serv8 - Detailed Design Document (Extension)`.
+
+**Kind and status are orthogonal.** A planned domain unit carries its kind and a
+status separately; do not invent a third class for "not built yet". Health8 is a
+planned Vertical (`health8/` holds only its design corpus).
+
+**Naming rules.**
+
+1. The umbrella term for "either one" is **domain unit**. Do not use "vertical"
+   as the neutral word.
+2. The **enrollment mechanism keeps the name "vertical"**: `vertical init`,
+   `vertical enroll`, `vertical-registry.json`, `sys.vertical_services`. Those
+   identifiers address both classes and are not renamed.
+3. **"Extension" is title-case and means this class only.** Tenant-authored
+   logic - code a customer deploys into the platform - is called an **edge
+   function** (Sentin8:Func / WASM), never an "extension".
+
 ## 2. Runtime Architecture
 
 Boot & run order follows RS §5 (design of record): captain spawns before
