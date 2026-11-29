@@ -87,7 +87,11 @@ BINARY_DIR = $(if $(RELEASE),release,debug)
 # Absolute (abspath) — the CLI runs cargo-run from sentin8-cli/, and a
 # spawned captain resolves prefix entries relative to ITS cwd; relative
 # entries never resolve (RS §4.5.1-1).
-BINARY_PREFIX = $(subst $(space),:,$(foreach d,$(shell for g in sentin8-*/ ../bank8/bank8-*/ ../hotel8/hotel8-*/ ../openfin8/openfin8-*/ ../email8/email8-*/ ../exchange8/exchange8-*/ ../bill8/bill8-*/ ../trade8/trade8-*/ ; do [ -d "$$g/target/$(BINARY_DIR)" ] && echo "$$g/target/$(BINARY_DIR)"; done),$(abspath $(d))))
+#
+# (BINPATH-1) There is no binary search path. Enrollment resolves every
+# service's absolute binary path and records it under
+# `captain:binary:{service_type}`; the captain reads that key at spawn.
+# The vertical-name scans this line used to carry are gone with it.
 space := $(empty) $(empty)
 
 .PHONY: help build build-sdk build-starters build-services build-flutter build-one clean start stop status \
@@ -169,10 +173,10 @@ clean: ## Clean every child repo (target/, build artifacts, local .run/.tmp)
 # ── Fleet run ─────────────────────────────────────────────────────────────
 # Profile-agnostic: the default profile runs target/debug binaries,
 # RELEASE=--release (or `make start-release`) runs target/release. Captain
-# spawns from the BINARY_PREFIX chain covering every repo's target dir for
-# the active profile; never mix profiles in a running fleet — stop first,
-# then start the other profile. Vertical catalogs ride
-# SENTIN8_CAPTAIN_CATALOG_PATHS from the root .env.
+# spawns each instance from its enrollment-recorded binary path
+# (`captain:binary:{service_type}`, BINPATH-1); never mix profiles in a
+# running fleet - stop first, then start the other profile. Vertical
+# catalogs ride SENTIN8_CAPTAIN_CATALOG_PATHS from the root .env.
 
 # (RS §4.5.2): this group's boot scope — the platform CORE
 # only (the 19 sentin8:* service types below; captain boot-skips its own
@@ -380,7 +384,6 @@ start: ## Start the PLATFORM fleet (core scope, STARTSCOPE-1; RELEASE=--release 
 		echo '  sentin8-cli captain place <host-ip> <service-types>' >&2; \
 		exit 1; \
 	fi
-	@export SENTIN8_CAPTAIN_BINARY_PREFIX="$(BINARY_PREFIX)"; \
 	export SENTIN8_PG_POOL_MAX=$${SENTIN8_PG_POOL_MAX:-8}; \
 	set -a; . ../.env; set +a; \
 	eval "export $(RUNDIR_ENV)"; \
@@ -539,7 +542,6 @@ fleet-up: ## Multi-machine dev: infra + base fleet (docker backend ready)
 	@echo "  2. macvlan network (one-time): docker network create -d macvlan \\"
 	@echo "       --subnet=192.168.77.0/24 --gateway=192.168.77.1 -o parent=<IFACE> sentin8-fleet"
 	@echo "  3. base fleet:"
-	@export SENTIN8_CAPTAIN_BINARY_PREFIX="$(BINARY_PREFIX)"; \
 	export SENTIN8_PG_POOL_MAX=$${SENTIN8_PG_POOL_MAX:-8}; \
 	set -a; . ../.env; set +a; \
 	eval "export $(RUNDIR_ENV)"; \
@@ -558,7 +560,6 @@ ENROLL_PATHS := $(shell for d in sentin8-*/; do [ -f "$$d/service-registration.j
 
 enroll: ## Enroll every platform service fragment (derived; bootstraps first when the DB is virgin - CLI DESIGN §4.9a)
 	@test -n "$(ENROLL_PATHS)" || { echo 'No service-registration.json fragments found.'; exit 1; }
-	@export SENTIN8_CAPTAIN_BINARY_PREFIX="$(BINARY_PREFIX)"; \
 	cd sentin8-cli && $(call stamp_env,sentin8-cli) $(CARGO) run $(RELEASE) --quiet --bin sentin8-cli -- vertical enroll \
 		$(ENROLL_PATHS)
 
@@ -643,7 +644,6 @@ start-conformance: ## Start the platform fleet in the rig posture (classical TLS
 	@test -f ../.env || { echo 'No ../.env — copy ../.env.example first.'; exit 1; }
 	@$(call ingress_port_check)
 	@$(MAKE) --no-print-directory infra-up
-	@export SENTIN8_CAPTAIN_BINARY_PREFIX="$(BINARY_PREFIX)"; \
 	export SENTIN8_TLS_PQ_MODE=classical; \
 	export SENTIN8_TLS_CIPHER_PROFILE=fapi; \
 	export SENTIN8_MTLS_CLIENT_AUTH=self_signed; \

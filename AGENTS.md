@@ -257,14 +257,15 @@ fleet (design `sentin8-captain-technical-design.md` §4.8b-4):
 
 ```bash
 make build-debug                     # cargo build --workspace (dev profile)
-make start-debug                     # start captain with SENTIN8_CAPTAIN_BINARY_PREFIX=target/debug
+make start-debug                     # start captain (debug profile)
 make upgrade-instance-debug KEY=<ip:port> KEY=<ip:port> ...   # rolling upgrade, multiple keys in parallel
 ```
 
 - `make start-debug` must be used for the **captain start**: upgrades spawn
-  from the captain's own `SENTIN8_CAPTAIN_BINARY_PREFIX`, so a debug captain
-  refreshes instances with debug binaries - a release captain ignores debug
-  builds no matter what you upgrade.
+  from the enrollment-recorded binary paths, so the profile the platform was
+  last enrolled under decides which binaries a `captain start`/upgrade uses -
+  a re-enroll after `make build-debug` refreshes them. A release-enrolled
+  fleet keeps spawning release binaries until re-enrolled.
 - **Multiple instances can be upgraded in one command** - pass `KEY=…`
   repeatedly (the CLI upgrades all keys in parallel).
 - To switch the fleet between debug and release: `make stop` first, then

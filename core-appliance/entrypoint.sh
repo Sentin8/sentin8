@@ -96,7 +96,10 @@ for svc in acme ai app auth bff bus captain cli cron db flow func post proxy \
         echo "[appliance] WARN: missing release binary $bin - build the platform group first (make core-up)." >&2
     fi
 done
-export SENTIN8_CAPTAIN_BINARY_PREFIX="$PREFIX"
+# (BINPATH-1) No binary search path is exported. The appliance's enroll
+# pass resolves each service against its mounted repo dir
+# (/opt/sentin8/sentin8-*/target/release) and records the absolute path
+# under captain:binary:{service_type}; the captain reads that key.
 
 # 4. The appliance boot knobs (the flap-wave lesson, group DESIGN §3.3):
 #    SENTIN8_PG_POOL_MAX + a generous PG acquire timeout so a respawn

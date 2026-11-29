@@ -8,7 +8,7 @@
 ## 1. Scope & Context
 
 The platform group owns the entire **shared plane** of the tree: the SDK
-workspace (`sentin8-sdk`), the starters, the 17 platform services, the
+workspace (`sentin8-sdk`), the starters, the platform services, the
 Flutter package + platform apps, e2e, and packaging. It is the bottom of
 the repo DAG - vertical groups consume it exclusively through the
 `sentin8` facade git pin (RS §2.3), never through local paths.
@@ -151,7 +151,7 @@ TLS-verification requirement, not a preference: the bookworm-based
 at all. The infra TLS MATERIAL mints through the ACTIVE mode's family
 (PQCLIENT-2): the sqlx transport is native-tls (system OpenSSL 3.5.x),
 which parses and presents ML-DSA-65 client keys and verifies ML-DSA
-chains - the Rust client plane can do PQ TLS to the data plane.
+chains - a client on the shared stack can do PQ TLS to the data plane.
 
 ### 3.1 Valkey certificate identity (auth DESIGN §4.3f)
 
@@ -293,7 +293,7 @@ sequenceDiagram
   stack + PKCS#8 PEM key - the exact format the m2m mint loop writes).
   Every OTHER TLS surface in the fleet (sentin8-tls service plane,
   reqwest outbound HTTPS, valkey-glide) keeps the platform's own
-  pure-Rust PQ provider (PQCLIENT-1's `install_platform_provider`).
+  PQ provider (PQCLIENT-1's `install_platform_provider`).
   sqlx 0.8 compiles NO TLS support without a TLS feature; DSNs may gain
   `sslmode=verify-full`.
 - **DSN derivation **: under certificate identity a
@@ -674,7 +674,7 @@ same gate pgAdmin failed at.
 
 ### 3.3 The core appliance profile (COREAP - dev/test split-plane)
 
-The dev split-plane: the platform core (the 17 services) runs in ONE
+The dev split-plane: the platform core runs in ONE
 docker container on the dev host, verticals run as host processes.
 Composed as a second compose project (`docker-compose.core.yml`, project
 `sentin8core`) NEXT TO the base infra, sharing the same TLS material tree
@@ -683,7 +683,7 @@ machine localhost profile - the appliance is opt-in and never starts
 implicitly.
 
 - **Services in one container, one netns**: postgres + valkey + a `core`
-  machine container (captain + the 17 platform binaries, bind-mounted
+  machine container (captain + the platform binaries, bind-mounted
   from the group's `sentin8-*/target/release` trees - no image build).
   The runtime is RELEASE-ONLY (no dev-profile appliance: the appliance
   is the platform-under-test, its runtime profile never mixes with the
@@ -691,9 +691,10 @@ implicitly.
   installed-package shape: the entrypoint (root) links each mounted
   release binary into `/usr/bin/sentin8-{service}` before dropping to
   uid 1000, and the appliance captain execs `/usr/bin/sentin8-captain`;
-  `SENTIN8_CAPTAIN_BINARY_PREFIX=/usr/bin` (a single dir - every spawn
-  resolves `<dir>/<binary>`, web apps ride `prefix/sentin8-web` with
-  `--web-root`). The machine identity is
+  binary paths are enrollment-recorded (BINPATH-1: the appliance's enroll
+  resolves each service against its mounted repo dir and the captain
+  reads `captain:binary:{service_type}`; web apps ride the same-recorded
+  `sentin8-web` with `--web-root`). The machine identity is
   `SENTIN8_CAPTAIN_LOCAL_IP=127.0.0.1`: inside the container loopback is
   its own netns, and the four published entry ports make the plane
   reachable from the host - `443` (proxy ingress), `5432` (postgres),
@@ -755,7 +756,7 @@ implicitly.
   (`SENTIN8_CORE_APPLIANCE_IP` + `SENTIN8_CORE_CAPTAIN_SOCK`), falling
   back to the bearer-gated published API (`:18000`).
 - **Boot convergence (the verified contract)**: the container boot is a
-  connection storm (17 services × main+policy pools, TLS+cert-auth
+  connection storm (every service × main+policy pools, TLS+cert-auth
   handshakes through the bridge). `SENTIN8_PG_ACQUIRE_TIMEOUT_S=30`
   (the SDK's pool acquire knob) + the respawner's 3s spawn stagger ride
   the storm out inside one spawn wave; captain's last-resort respawner
@@ -852,9 +853,9 @@ quietly:
    Bus event consumed by its owner. An internal HTTP endpoint is reserved for
    synchronous read-your-writes, blocking validation, and the proxy-back
    contracts (AGENTS.md "event-driven execution").
-4. **Shield decides, the scope claim pre-filters.** No AI capability may
-   authorize itself in Rust. A new gate is a policy set, evaluated live
-   (principles §5.2).
+4. **Shield decides, the scope claim pre-filters.** No service may
+   authorize itself outside the policy engine. A new gate is a policy set,
+   evaluated live (principles §5.2).
 5. **`env_id` is the sole tenant key; RLS is mandatory and forced.** New AI
    tables are holder-scoped or env-scoped and carry
    `FORCE ROW LEVEL SECURITY` (principles §4.3).

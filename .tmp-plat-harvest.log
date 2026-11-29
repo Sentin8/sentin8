@@ -1,0 +1,42 @@
+
+> sentin8-site@1.0.0 harvest
+> node node_modules/@sentin8/site-engine/scripts/harvest.mjs .
+
+harvest: sentin8-auth: CHANGELOG.md not found (skipped)
+harvest: sentin8-acme: CHANGELOG.md not found (skipped)
+harvest: sentin8-proxy: CHANGELOG.md not found (skipped)
+harvest: sentin8-bus: CHANGELOG.md not found (skipped)
+harvest: sentin8-db: CHANGELOG.md not found (skipped)
+harvest: sentin8-storage: CHANGELOG.md not found (skipped)
+harvest: sentin8-post: CHANGELOG.md not found (skipped)
+harvest: sentin8-push: CHANGELOG.md not found (skipped)
+harvest: sentin8-secrets: CHANGELOG.md not found (skipped)
+harvest: sentin8-sign: CHANGELOG.md not found (skipped)
+harvest: sentin8-stat: CHANGELOG.md not found (skipped)
+harvest: sentin8-func: CHANGELOG.md not found (skipped)
+harvest: sentin8-flow: CHANGELOG.md not found (skipped)
+harvest: sentin8-cron: CHANGELOG.md not found (skipped)
+harvest: sentin8-ai: CHANGELOG.md not found (skipped)
+harvest: sentin8-sys: CHANGELOG.md not found (skipped)
+harvest: sentin8-app: CHANGELOG.md not found (skipped)
+harvest: sentin8-bff: CHANGELOG.md not found (skipped)
+harvest: sentin8-web: CHANGELOG.md not found (skipped)
+harvest: sentin8-cli: CHANGELOG.md not found (skipped)
+harvest: sentin8-captain: CHANGELOG.md not found (skipped)
+harvest: sentin8-dash: CHANGELOG.md not found (skipped)
+harvest: sentin8-auth-ui: CHANGELOG.md not found (skipped)
+harvest: sentin8-sdk: CHANGELOG.md not found (skipped)
+harvest: sentin8-flutter: CHANGELOG.md not found (skipped)
+harvest: 123 reference pages written to docs/reference/
+openapi-api-docs: sentin8-auth: 10 operation(s) with an empty-schema JSON 2xx response (service-side utoipa annotation defect - typed DTOs required, OAPEC §2 rule 10):
+  GET /.well-known/openid-credential-verifier -> 200
+  POST /oauth/attestation-challenge -> 200
+  POST /oauth/credential -> 200
+  POST /oauth/credential -> 202
+  GET /oauth/credential-offer/document -> 200
+  POST /oauth/deferred_credential -> 200
+  GET /oauth/nonce -> 200
+  POST /oauth/nonce -> 200
+  GET /oauth/vci/vct/{slug} -> 200
+  POST /oauth/vp/response -> 200
+harvest: interactive API stage skipped (Command failed: /home/hamid/.nvm/versions/node/v24.20.0/bin/node /home/hamid/dev/sentin8/sentin8/sentin8-site/node_modules/@sentin8/site-engine/scripts/openapi-api-docs.mjs /home/hamid/dev/sentin8/sentin8/sentin8-site)
