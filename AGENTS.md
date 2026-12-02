@@ -3,6 +3,103 @@
 This file defines how AI agents (Copilot, subagents, etc.) must operate inside
 this workspace. Add new rules below; keep existing rules intact.
 
+<!-- AGENTS-DIGEST-START -->
+## Platform Rules Digest
+
+The binding rule set, restated compactly. This block is the embeddable
+source of truth: every domain-unit group (`{group}/AGENTS.md` in each
+vertical and extension repo) carries it verbatim - verified by
+`scripts/check-agents-md.sh`. The sections below the digest expand these
+rules; when the digest and a long section disagree, the long section wins
+and the digest is repaired.
+
+- **English only** in all communication and all written artifacts.
+- **No em/en-dash** (U+2014/U+2013) in any repo artifact - use a spaced
+  plain hyphen. Range and compound hyphens keep plain `-`.
+- **No machine-absolute paths** (`/home/...`, `/Users/...`, drive letters)
+  in any artifact - repo-relative or runtime-resolved references only;
+  dependency pins by git tag, never local path deps or `[patch]` shims.
+- **Scratch files only under `.tmp/`**; never pipe raw output into the
+  transcript - redirect to a `.tmp/` file, then read a small window.
+- **Terminal discipline**: no `!` inside double quotes; check every
+  command's result before continuing; chain defensively.
+- **Design-first**: no implementation without a design-doc update + a
+  `backlog.md` story + the service `README.md`/`DESIGN.md`/`BUSINESS.md`
+  refresh, in the same change as the code. Comments reference `DESIGN.md`.
+- **Documentation follows `documents.md`**: greenfield, reality over plans,
+  no migrations/history/dates in docs, rustdoc standard for public items.
+- **No service counts and no implementation-language names** in doc/site
+  prose ("eleven services", "Rust service", "Built with Rust" badges are
+  banned); literal make targets, file names, and code-fence hints are fine.
+- **Target state only** - no phases, waves, transitional defaults, or
+  partial ships.
+- **SDK version discipline**: platform SDK is `1.0.x`; only the patch
+  component changes without owner approval; pins propagate by git tag.
+- **Event names**: `vertical:service:resource:operation`, colon-separated,
+  no dots. Scope names follow the same shape.
+- **Zero vertical references in the platform group**; verticals never touch
+  the platform database; every cross-service edge rides one of the four
+  planes (`acme`/`auth`/`sys`/`bus`), one-way, never on the request path.
+- **Restarts/deploys only via the group Makefile wrappers** (Sentin8:Captain
+  under the hood); no `pkill`/`kill`/direct CLI when a make target exists.
+- **Compile only via make targets** (`make build` at group root, the
+  service repo's `make build`); never run `cargo build/check/clippy`
+  directly; a warning-emitting build is not acceptable.
+- **No migration code** - greenfield; change the `CREATE TABLE` schema and
+  structs, re-run init; `sqlx::query!` caches are committed per repo.
+- **E2E is UI-only** through the browser + BFF proxy; no direct SQL, no
+  direct backend calls, no auth bypass in tests.
+- **Tenant isolation is mandatory**: RLS + `FORCE ROW LEVEL SECURITY` on
+  every tenant table, `set_tenant_context` awaited on the same connection,
+  explicit `env_id` filters, Shield (`sentin8-policy`) decides authorization
+  from live-resolved roles, `scope` only pre-filters.
+- **Persistence via Sentin8:DB / Sentin8:Storage only**; secrets as
+  references; capped connection pools; each service its own schema, its own
+  PostgreSQL role - cross-schema reads declared `cross_schema_grants`,
+  never blanket.
+- **Service data access order**: membus refresh → Bus event → owner HTTP
+  API; never another service's tables; events self-contained in payload;
+  triggers declared in `vertical-registry.json`, registered at enroll.
+- **Domains derive from `SENTIN8_DOMAIN`** - nothing hardcoded; Sentin8:Proxy
+  is the single ingress; post-quantum TLS exclusive via `sentin8-tls`.
+- **Flutter**: one shared package (`sentin8/sentin8-flutter`); apps never
+  call backends directly - always `Bff8ApiClient` through Sentin8:BFF.
+- **Group repos**: services/apps are sibling child repos, facade SDKs are
+  separate tag-pinned git repos; registration via `catalog.json` +
+  `service-registration.json` + the binary's `--print-registration`, applied
+  by `sentin8-cli vertical init` / `vertical enroll`.
+<!-- AGENTS-DIGEST-END -->
+
+---
+
+## Verticals and Extensions Index
+
+Every domain-unit group below is a family of sibling git repos, orchestrated
+by its root `Makefile`, with its own `AGENTS.md` (the binding rule file for
+work opened in that repo, carrying the digest above verbatim). `kind` follows
+the domain-unit taxonomy (vertical / extension / design-stage); the deep
+group docs are `{group}/README.md` + `DESIGN.md` + `BUSINESS.md`.
+
+| Group | Kind | Org | VERSION | SDK facade (current tag) | Registry files | E2E suite | Agents file |
+|---|---|---|---|---|---|---|---|
+| `sentin8/` | platform | `Sentin8` | syncs `sdk-v1.1.5` | `sentin8/sentin8-sdk` (one workspace) | per-repo `build-info` + enroll | `sentin8/sentin8-e2e` | `sentin8/AGENTS.md` (synced copy of this file) |
+| `bank8/` | vertical | `Bank8-dev` | `1.0.0` | `bank8-sdk` `bank8-v1.1.1` | `catalog.json` | `bank8-e2e` (web + Android/Patrol) | `bank8/AGENTS.md` |
+| `bill8/` | vertical | `commerce8` | `1.0.0` | `bill8-sdk` `bill8-v1.0.1` | `catalog.json` | none yet | `bill8/AGENTS.md` |
+| `email8/` | vertical | `Email8-dev` | `1.0.0` | `email8-sdk` `email8-v1.0.3` | `catalog.json` | `email8-e2e` | `email8/AGENTS.md` |
+| `exchange8/` | vertical | `Exchange8-dev` | `1.0.0` | `exchange8-sdk` `exchange8-v1.0.1` | `catalog.json` | none yet | `exchange8/AGENTS.md` |
+| `health8/` | design-stage | - | - | - | none (docs only) | none | `health8/AGENTS.md` |
+| `hotel8/` | vertical | `Hotel8` | `1.0.0` | `hotel8-sdk` `hotel8-v1.0.1` | `catalog.json` | none yet | `hotel8/AGENTS.md` |
+| `openfin8/` | vertical | `OpenFin8` | none (by intent) | links `bank8-sdk` (no own facade yet) | `catalog.json`, `site-openfin8.json` | `openfin8-e2e` (Canada journey) | `openfin8/AGENTS.md` |
+| `serv8/` | extension | `serv-8` | `1.0.0` | `serv8-sdk` `serv8-sdk-v1.3.0` | `vertical-registry.json` (`kind: extension`), `catalog.json`, `registry.md` | `serv8-e2e` (`guard` no-backdoor gate) | `serv8/AGENTS.md` |
+| `trade8/` | vertical | `Trade8-dev` | `1.0.0` | `trade8-sdk` `trade8-v1.0.1` | `catalog.json` | none yet | `trade8/AGENTS.md` |
+| `wallet8/` | vertical | `Wallet8-dev` | `1.0.0` | `wallet8-sdk` `wallet8-v1.1.2` (+ `wallet8-flutter`) | `catalog.json` | `wallet8-e2e` | `wallet8/AGENTS.md` |
+
+The aggregation root `Makefile` (this repo) builds and boots the tree in DAG
+order: platform group first, then the group list it declares
+(`VERTICALS`), each group `make build`-ing SDK → services. Groups not in
+that list are driven by their own root `Makefile` (fleet start/stop/enroll
+per group).
+
 ---
 
 ## Absolute platform rules (user-reinforced 2026-09-27)
@@ -62,6 +159,21 @@ them in the lines you are already editing; for a bulk pass, run a tree-wide
 conversion (every long dash rewritten to ' - ' on the lines it appears on).
 Ranges like `3-5` and compound names like `X25519MLKEM768` keep their plain
 hyphen - this rule bans only the long-dash punctuation glyphs.
+
+---
+
+## No machine-absolute paths in artifacts
+
+NEVER embed a machine-specific absolute path (anything matching `/home/…`,
+`/Users/…`, a drive letter, or this tree's own root resolved on the writing
+machine) in any written artifact that lands in a repo: code, docs, agent
+files, scripts, configs, Makefiles, or backlog entries. Artifacts must be
+portable to any clone location. Reference paths relative to the unit's own
+root (`catalog.json`, `{group}-e2e/`, `../AGENTS.md`) or derive them at
+runtime (`$(PWD)`, `$(CURDIR)`, git toplevel resolution). The one permitted
+form: a documented runtime-resolved variable assigned from the environment,
+never a literal. Dev-tree path overrides ([patch] entries to a local
+workspace) are also banned - dependency pins go by git tag, never path.
 
 ---
 
@@ -213,64 +325,77 @@ tables, services, or logic (e.g. `openfin8_ca_provider_profiles`,
 (bank8-ledger, openfin8-ca, hotel8-*) consume these events and perform their
 own per-tenant initialization (seeding internal accounts, registering FDX
 provider profiles, etc.). This is the **event-driven env-init pattern** -
-see `architecture-principles.md` §4.14 (zero compile-time vertical knowledge).
+This is the zero-compile-time-vertical-knowledge rule.
 
 ---
 
 ## Service restarts and code-change reloads
 
-Restart services **only** through Sentin8:Captain via the Makefile wrappers -
-never `pkill`, `kill <pid>`, `Ctrl+C`, or `sentin8-cli captain ...` directly
-when a `make` target exists. Bypassing Sentin8:Captain leaves stale `Active`
-entries in the Valkey registry and breaks Sentin8:TLS round-robin.
+Restart services **only** through Sentin8:Captain - via the group-root or
+service-repo Makefile wrappers when one exists, otherwise the CLI verbs
+(`sentin8-cli captain start|stop|restart|upgrade-instance|...`). Never
+`pkill`, `kill <pid>`, or `Ctrl+C` a fleet process. Bypassing
+Sentin8:Captain leaves stale `Active` entries in the Valkey registry and
+breaks Sentin8:TLS round-robin.
 
 ```bash
-make status                          # discover the KEY=<ip:port>
-make upgrade-instance KEY=<ip:port>  # rolling, zero-downtime swap (preferred)
-make restart-instance  KEY=<ip:port>  # hard restart of one instance
-make stop-instance     KEY=<ip:port>  # graceful stop of one instance
-make start-instance    KEY=<ip:port>  # start a stopped instance
-make restart                          # whole-system restart (NOT for one service)
+# group root (each group Makefile exposes its own set):
+make status                    # fleet status
+make stop                      # stop the group's fleet
+make start                     # start the group's fleet (idempotent when captain is up)
+make start RELEASE=--release   # release profile
+
+# a service repo (per-service wrappers, platform and groups):
+make status                    # discover the KEY=<ip:port>
+make upgrade                   # rolling, zero-downtime swap of THIS service (preferred)
+make restart                   # hard restart of THIS service
+make stop                      # graceful stop of THIS service
 ```
 
-- `make upgrade-instance` = start new → wait `Active` → drain old (10s) → stop
-  old. For a single instance with no siblings, upgrade a sibling first or plan a
-  low-traffic window.
-- For Sentin8:Captain itself (its binary changed), use `sentin8-cli captain restart`
-  - the one exception where the CLI is used directly.
+- `captain upgrade-instance` = start new → wait `Active` → drain old (10s) →
+  stop old. For a single instance with no siblings, upgrade a sibling first
+  or plan a low-traffic window.
+- For Sentin8:Captain itself (its binary changed), use
+  `sentin8-cli captain restart` - the one exception where the CLI is used directly.
+- Fleet-profile wrappers: any profiled group target takes `-release`/`-debug`
+  suffixes (`make start-release`, `make build-debug`).
 
-Reference: `Makefile` and `sentin8/design/sentin8-sentin8-captain-technical-design.md` §4.8b.
-
+Reference: each group/service `Makefile`, and `sentin8/sentin8-captain/DESIGN.md`
+(drain/upgrade lifecycle).
 
 ---
 
-## Rust compilation
+## Code compilation
 
-Compile Rust **only** via `make build-rust` (`cargo build --workspace --release`).
-Never run `cargo build`/`cargo check`/`cargo clippy` directly.
+Build **only** via the Makefile targets - the group root's
+`make build` (DAG order: SDK → services), a repo's own `make build`, or the
+profile wrappers (`build-release` / plain `build` for dev). Never run
+`cargo build`/`cargo check`/`cargo clippy` directly; group Makefiles stamp
+builds (`SENTIN8_BUILD_PROFILE`, `SENTIN8_GIT_SHA`) and wire the offline
+`sqlx` caches that direct cargo invocations would miss. A warning-emitting
+build is not acceptable - always fix warnings (unused imports/vars → prefix
+`_`, dead code, unused `ref`).
 
-## Debug dev-mode - build debug, run/upgrade on debug binaries
+## Debug dev-mode - build debug, run/upgrade on one profile
 
 For development iterations (debugging, `dbg!`/`println!` traces, fast
 incremental builds), use the debug pipeline - never mix profiles in a running
-fleet (design `sentin8-captain-technical-design.md` §4.8b-4):
+fleet (design `sentin8/sentin8-captain/DESIGN.md`):
 
 ```bash
-make build-debug                     # cargo build --workspace (dev profile)
-make start-debug                     # start captain (debug profile)
-make upgrade-instance-debug KEY=<ip:port> KEY=<ip:port> ...   # rolling upgrade, multiple keys in parallel
+make build-debug                     # group build (dev profile)
+make start-debug                     # start the group under a debug-profile enrollment
+make build-debug && make upgrade     # per service repo: rolling upgrade of rebuilt instances
 ```
 
-- `make start-debug` must be used for the **captain start**: upgrades spawn
-  from the enrollment-recorded binary paths, so the profile the platform was
-  last enrolled under decides which binaries a `captain start`/upgrade uses -
-  a re-enroll after `make build-debug` refreshes them. A release-enrolled
-  fleet keeps spawning release binaries until re-enrolled.
-- **Multiple instances can be upgraded in one command** - pass `KEY=…`
-  repeatedly (the CLI upgrades all keys in parallel).
+- Upgrades spawn from the enrollment-recorded binary paths, so the profile
+  the fleet was last enrolled under decides which binaries a
+  `captain start`/upgrade uses - a re-enroll after `make build-debug`
+  refreshes them. A release-enrolled fleet keeps spawning release binaries
+  until re-enrolled.
 - To switch the fleet between debug and release: `make stop` first, then
   `make start` / `make start-debug`. No mixed-profile fleets.
-- `make build-debug` builds Rust only; Flutter web assets are
+- Debug builds compile code only; Flutter web assets are
   profile-independent and shared with the release build.
 
 ## No migration code - this is a new platform
@@ -279,27 +404,26 @@ This is a new platform with no production data. Never write database
 migration code (no `ALTER TABLE ... RENAME COLUMN`, no `ALTER TABLE ...
 ADD COLUMN IF NOT EXISTS` as a migration step, no backward-compat
 fallbacks for old column names). Just change the `CREATE TABLE` schema
-in the init/seed SQL and the Rust structs to match. Old data is
+in the init/seed SQL and the structs to match. Old data is
 disposable - re-run `make infra-up` / `vertical init` to recreate.
-
-```bash
-make build-rust    # incremental; no-op build compiles 0 crates
-```
 
 - `sqlx::query!` needs a live PostgreSQL connection - ensure `make infra-up`
   first; if the DB is saturated, `make stop` to free connections.
-- **Always fix warnings** (unused imports/vars → prefix `_`, dead code, unused
-  `ref`). A warning-emitting build is not acceptable.
+- The offline `.sqlx/` caches are committed per service repo (group builds
+  run `SQLX_OFFLINE=true`; regenerate with a repo's `sqlx-prepare` target
+  where present).
 - Never delete or re-add per-service `build.rs` files - `sentin8-build-info`
   handles the build hash centrally.
 
-Reference: `Makefile` (target `build-rust`).
+Reference: each group `Makefile` (targets `build`, `build-sdk`,
+`build-services`); per-service `Makefile` (`build`, `test`).
 
 ---
 
 ## E2E tests - UI only, no direct DB/backend access
 
-E2E UI tests (`**/e2e-ts/tests/ui/`) MUST interact with the platform exactly
+E2E UI tests (the `*-e2e` Playwright suites - `{group}/{group}-e2e/` and
+`sentin8/sentin8-e2e/`) MUST interact with the platform exactly
 like a real human user - through the browser UI and the BFF proxy API. Never
 use `psql`, direct SQL, direct database writes, or direct backend HTTP calls
 (except the BFF proxy) to set up test state.
@@ -324,12 +448,13 @@ flow), not worked around with direct SQL.
 
 ## Must-Follow Design Patterns
 
-These are the canonical, non-negotiable design patterns extracted from the
-Sentin8 design docs (`sentin8/design/` and each vertical's `*/design/`). Every
-AI coder must follow them. The authoritative source is
-`sentin8/design/sentin8-architecture-principles.md`; service-specific docs
-(`sentin8-sentin8-*-technical-design.md`, `bank8/design/*`, `hotel8/design/*`)
-reference it rather than restating it.
+These are the canonical, non-negotiable design patterns of the platform.
+Every AI coder must follow them. The deep design docs are per-repo
+`DESIGN.md` files: the platform contract in `sentin8/DESIGN.md`, each
+platform service in `sentin8/sentin8-{service}/DESIGN.md`, each domain unit
+in `{group}/DESIGN.md` plus `{group}/{group}-{service}/DESIGN.md`, and
+program designs under `design/`. These rules are the binding summary; a
+service `DESIGN.md` may tighten them, never loosen them.
 
 ### Identity & authorization
 
@@ -338,7 +463,7 @@ reference it rather than restating it.
   service credentials, or JWKS documents. All services verify Sentin8:Auth-issued
   tokens. Cross-tenant trust (system→env) is brokered by the Delegation Gateway
   (Sentin8:BFF) via cert-bound M2M tokens - never by a service minting its own
-  token. (`architecture-principles.md` §4.1)
+  token.
 - **No realm.** There is no `realm` field on users or tokens. A user is a user -
   what distinguishes a platform operator from a bank teller from a retail customer
   is their RBAC assignments (roles, groups, scopes), not a realm tag. M2M tokens
@@ -358,7 +483,7 @@ reference it rather than restating it.
 - **`scope` is the pre-filter + RLS feed, not the decision.** The JWT carries
   `scope` (union of requested + role/group scopes) as a coarse gate for downstream
   consumers (RLS context `app.scopes`, coarse pre-filters). The authorization
-  *decision* is Shield's (`sentin8-policy`, principles §5.2), against roles resolved
+  *decision* is Shield's (`sentin8-policy`), against roles resolved
   LIVE from Sentin8:Auth - no `roles`/`groups` claim in the JWT, and role changes
   take effect on the next request without token expiry.
 - **Platform admin is permission-based, not identity-based.** `is_platform_admin`
@@ -373,7 +498,7 @@ reference it rather than restating it.
   or comments - say Shield ("Shield policies", "Shield-gated", "Shield schema").
   The vendor name appears only in the manifest dependency mapping and the
   generated lockfile.
-- **Standard authorization pipeline** (8 steps, `architecture-principles.md` §5):
+- **Standard authorization pipeline** (8 steps):
   extract bearer → verify (issuer/signature/expiry/audience/token type) → resolve
   tenant → feature gate → **authorize via `sentin8-policy` (Shield - RBAC + ABAC +
   ReBAC, roles resolved LIVE, §5.2)** → set RLS context → execute → emit audit.
@@ -389,7 +514,7 @@ reference it rather than restating it.
   tables (`sys.organizations`, `sys.environments`, `sys.branding` in `db sentin8`).
 - **`set_tenant_context` must be `async` and `.await`ed.** It runs
   `SELECT sentin8_set_tenant_context(...)` - if not awaited, the SQL never
-  executes and RLS is silently non-functional. (`architecture-principles.md` §4.3d)
+  executes and RLS is silently non-functional.
 - **Context must be set on the SAME connection as the data query.** The setting
   is transaction-local (`set_config(..., true)`). Acquire a connection, set
   context on it, query on the same one - never set on pool connection A and query
@@ -402,7 +527,7 @@ reference it rather than restating it.
   another vertical's database.** Each service has its own DCR-registered M2M
   client whose OAuth scopes map to a per-service PostgreSQL role in **that
   vertical's database only** (database-per-vertical, schema-per-service -
-  architecture-principles §6.6). The `sentin8` superuser is for DDL/migrations
+ ). The `sentin8` superuser is for DDL/migrations
   only. **No role on the cluster carries BYPASSRLS** - the former
   `sentin8_bus_relay` / `sentin8_post_relay` exceptions are retired (§6.7):
   producers no longer write shared inbox tables, so relays read their own
@@ -418,7 +543,7 @@ reference it rather than restating it.
   `POST /proxy/ledger/v1/customers` after sign-in).
 - **Visibility-scoped RLS** (`usr`/`env`/`public` tiers) and **holder-scoped
   RLS** (customer-held records via `customer_id`) are distinct patterns - see
-  `architecture-principles.md` §4.3a/§4.3c. The `org` visibility tier is dropped -
+  `sentin8/DESIGN.md` §5 (tenant isolation). The `org` visibility tier is dropped -
   org-wide visibility is achieved via `public` or per-env replication. Admin flags
   (`is_env_admin`, `is_platform_admin`) are resolved at
   context-set time, not per-row joins.
@@ -439,7 +564,7 @@ reference it rather than restating it.
   do NOT create their own database, tables, or roles. Use `sentin8-cli db bootstrap`
   (platform database) → `vertical init` (per-vertical database + SQL) →
   `vertical enroll` (registers services/apps) → `start`.
-  (`architecture-principles.md` §6.5/§6.6)
+ 
 
 ### Service communication & architecture
 
@@ -449,7 +574,7 @@ reference it rather than restating it.
   (2) as a Sentin8:Bus domain event (durable, audited, triggers work)?
   (3) otherwise call B's HTTP API. **NEVER access B's tables directly** - no
   GRANT on B's schema, no SQL join, no matter how convenient; a cross-service
-  table grant is a defect, not an access path (§4.7, §6.6a). If a genuine
+  table grant is a defect, not an access path . If a genuine
   need has no owner endpoint, B gains one.
 - **DCR is dynamic - no static service entries.** Sentin8:Auth's SQL seeds
   NOTHING about other services (no `certless:*` scope-grant rows, no
@@ -458,27 +583,28 @@ reference it rather than restating it.
   `vertical enroll` provisions platform and vertical rows alike.
 - **Direct service access, no unnecessary intermediaries.** Services call each
   other directly for simple data reads. Sentin8:Sys is used only for cross-service
-  orchestration workflows (provisioning). (`architecture-principles.md` §4.7)
+  orchestration workflows (provisioning).
 - **BFF pattern - tokens never reach the client.** All client-to-backend traffic
   (web SPA, mobile, IoT) goes through Sentin8:BFF, which holds OAuth tokens
   server-side. The CLI and native SDKs call services directly via the shared
   Sentin8:Auth SDK. Business logic (delegation, tenant resolution, scope
   downscoping) lives in shared SDKs/backend services - **not** in Sentin8:BFF.
-- **Three transport tiers** (`architecture-principles.md` §4.7a): Queries &
+- **Three transport tiers**: Queries &
   Mutations over HTTP/2 (`/proxy/*`), Subscriptions over SSE (`/subscribe`,
   one-way server→client), Chat over WebSocket (`/ws`, the only bidirectional tier).
   Do not use WebSocket for metrics/event push - that's SSE.
-- **Zero compile-time vertical knowledge.** `sentin8/` never depends on a vertical
-  (bank8/hotel8/health8). Verticals depend on sentin8 via relative path deps.
-  Verticals register at runtime via `sentin8-cli vertical enroll` (populates
+- **Zero compile-time vertical knowledge.** The platform group (`sentin8/`) never
+  depends on a domain-unit group. Groups depend on the platform through the
+  `sentin8` facade SDK pinned by git tag, and register at runtime via
+  `sentin8-cli vertical enroll` (populates
   `sentin8_vertical_services`, `sentin8_consent_providers`, `sentin8_service_actions`,
   `sentin8_vertical_error_codes`, `sentin8_vertical_audit_findings`,
-  `sentin8_app_store_listings`, Valkey `captain:*` keys). No hardcoded vertical
-  URLs, error codes, or scopes in sentin8 services. (`architecture-principles.md` §4.14)
+  `sentin8_app_store_listings`, Valkey `captain:*` keys). No hardcoded group
+  URLs, error codes, or scopes in sentin8 services.
 - **Sentin8:App is a platform, not an app registry with backend knowledge.** Never
   hardcode app-slug→backend-URL mappings. Backend URL is metadata from the app
   developer, stored in `sentin8_app_store_listings.backend_url`. BFF hostname is
-  always `bff.{app_domain}`. (`architecture-principles.md` §4.8)
+  always `bff.{app_domain}`.
 - **Proxy-back pattern** (Sentin8:Func, Sentin8:Cron, Sentin8:Flow): these
   standalone services never directly access other services' databases. They
   proxy-call back to the registering service's internal API (`/v1/internal/...`)
@@ -490,15 +616,13 @@ reference it rather than restating it.
   database/schema**, not a shared table; a post-commit relay pushes it to
   Bus `POST /v1/produce` (or Post's send API) with the service's M2M token.
   No producer holds grants on `bus.inbox`/`post.inbox` - those are Bus's/Post's
-  own internal durability. No FDW/dblink cross-database access. Reference:
-  `architecture-principles.md` §6.6/§6.7.
+  own internal durability. No FDW/dblink cross-database access. Reference: the inbox-first pattern in `sentin8/sentin8-bus/DESIGN.md`.
 - **Audit events go through Sys's ingest API - no direct `audit_events` INSERTs.**
   Each service writes a local `{service}.audit_journal` row (same transaction
   as the domain change where possible) and pushes to Sys `POST /v1/audit`
   (`sentin8:sys:audit:write`, M2M). Sys stamps `service` from the verified
   `client_id`; a Sys outage never drops audit (the journal retries). The shared
-  `sentin8.audit_events` table is retired. Reference:
-  `architecture-principles.md` §6.8, sys design §6.10.
+  `sentin8.audit_events` table is retired. Reference: `sentin8/sentin8-sys/DESIGN.md` (audit ingest).
 - **Sentin8:Sys org/env lifecycle is synchronous in-process - no Flow.**
   Org and env creation are fundamental platform operations: the sys create
   handler writes the record, provisions the access model through auth's
@@ -515,7 +639,7 @@ reference it rather than restating it.
   UI as SDUI definitions at `GET /v1/admin/ui/{page}` + data endpoints
   `POST/PUT/DELETE /v1/admin/{resource}`. SDUI renderer only supports POST, so
   services expose POST alias routes for update/delete. Icons use Material Icons
-  code points (hex strings), not names. (`architecture-principles.md` §4.15)
+  code points (hex strings), not names.
 
 ### Domain naming & TLS
 
@@ -532,55 +656,63 @@ reference it rather than restating it.
   `sentin8-tls` library; never `danger_accept_invalid_certs` or hand-rolled CA
   loading (Sentin8:Acme's Root CA is in the OS trust store).
 
-### Vertical conventions
+### Group conventions (verticals and extensions)
 
-- **Each vertical is an independent Cargo workspace** with its own `Cargo.toml`,
-  `Makefile`, `VERSION`, `CHANGELOG.md`, `vertical-registry.json`,
-  `services/`, `crates/`, `apps/`, `sdk/`. No root
-  Cargo workspace. Dependency direction is strictly one-way: sentin8 ← verticals.
-- **Crate namespace (`{workspace}::{leaf}`)** - every Rust crate in every
-  workspace is named `{workspace}::{leaf}` and imported through the workspace's
-  namespace facade at `sdk/rust/{workspace}` (e.g. `use sentin8::shell::…`,
-  `use bank8::ledger::contracts::…`, `use hotel8::pms::client::…`). New-vertical
-  checklist: (1) name every crate in the vertical's namespace, (2) ship the
-  facade crate at `sdk/rust/{workspace}` re-exporting every `crates/*` leaf
-  (service-scoped crates under `pub mod {service}` blocks), (3) import through
-  the facade only - never `use {workspace}_{leaf}::…` in consumers, (4) declare
-  `sentin8 = "0.1.0"` (version dep) + the facade patch-shim entry in
-  `.cargo/config.toml`. Library crates inside a workspace keep leaf imports for
-  their own siblings (a crate must not depend on its own workspace's facade -
-  dependency cycle). See `sentin8/design/sentin8-architecture-principles.md` §2.1.
-- **Vertical admin scopes are runtime-registered** via `vertical-registry.json`
-  `admin_scopes` → `sentin8_vertical_admin_scopes` (during `vertical enroll`), loaded
-  by Sentin8:Sys at org/env creation. The platform never hardcodes vertical scopes.
-- **Vertical services register their captain catalog entries at runtime** via
-  `services/catalog.json` + `SENTIN8_CAPTAIN_CATALOG_PATHS` - never by modifying
-  the captain binary.
+- **A domain-unit group is a family of sibling git repos, not a Cargo
+  workspace.** The group root (`{group}/`) holds the orchestrating
+  `Makefile`, the captain `catalog.json`, the group-level docs (`README.md`,
+  `DESIGN.md`, `BUSINESS.md`, `VERSION`, `CHANGELOG.md` where carried), and
+  the child repos as siblings: one repo per service (`{group}-{service}`),
+  one per app (`{group}-{app}`), the facade SDK repo (`{group}-sdk`), the
+  site repo (`{group}-site`), and the e2e repo (`{group}-e2e` where a suite
+  exists). Dependency direction is strictly one-way: sentin8 ← groups.
+- **Crate namespace (`{group}::{leaf}`)** - every crate in a group carries
+  the group's namespace and is imported through the facade crate of the
+  `{group}-sdk` repo (e.g. `use bank8::ledger::contracts::…`). Consumers
+  never import a leaf crate directly (`{workspace}_{leaf}::…` is banned).
+  A service imports platform code through the `sentin8` facade and group
+  code through its own facade, both as git-tag-pinned dependencies - never
+  path deps, never `[patch]` overrides. A crate never depends on its own
+  group's facade (dependency cycle). See each `{group}-sdk` `DESIGN.md`.
+- **Admin scopes and triggers are runtime-registered.** No platform SQL
+  seeds group scopes; every service emits its own registration sections
+  (`--print-registration`) and `sentin8-cli vertical enroll` provisions
+  them. A group's `vertical-registry.json` (where present) declares the
+  unit's `kind` (`vertical` default, `extension` opts in) and declarative
+  bindings like `event_triggers`.
+- **Captain catalog entries are runtime-registered** via the group root
+  `catalog.json` + `SENTIN8_CAPTAIN_CATALOG_PATHS` - never by modifying the
+  captain binary.
 - **Bank8:Ledger delegates scheduling to Sentin8:Cron and contract hooks to
   Sentin8:Func.** It does NOT run its own scheduler or compile/run WASM directly.
-  (`bank8/design/sentin8-bank8-ledger-technical-design.md`)
+  (`bank8/bank8-ledger/DESIGN.md`)
 - **Bank8:Payments delegates step execution to Sentin8:Flow** and calls
   Bank8:Ledger for financial movement - never shadow-writes ledger balances.
-  (`bank8/design/sentin8-bank8-payments-technical-design.md`)
+  (`bank8/bank8-payments/DESIGN.md`)
 - **OpenFin8 enforces consent checks on every provider request and applies CSDF
   data minimization.** Never store raw access tokens/private keys in DB rows.
-  (`openfin8/design/sentin8-openfin8-vertical-split-design.md`)
+  (`design/sentin8-openfin8-vertical-split-design.md`)
 - **Hotel8 services** (PMS, POS, Distrib, Loyalty, Meta, Upsell) follow the same
-  platform patterns: Rust services, Sentin8:DB persistence, Sentin8:Bus events,
-  Sentin8:Cron scheduling, SDUI admin UI, and delegate payments to Bank8:Payments.
-  Hotel8:HIP is a composition of platform services (BFF/Dash/App/Auth/Bus), not a
-  standalone service.
+  platform patterns platform-wide and delegate payments to Bill8:Payments and
+  Bill8:Ledger. Hotel8:HIP is a composition of platform services (BFF/Dash/App/Auth/Bus),
+  not a standalone service. (`hotel8/hotel8-pms/DESIGN.md`)
 
 ### Flutter / SDK conventions
 
-- **One Flutter package: `sdk/flutter/sentin8_flutter`.** All Sentin8 Flutter
-  infrastructure (native + web) lives there. Apps import what they need; native-only
-  features are guarded by conditional imports. Do not copy-paste theme/bootstrap/
-  BFF-client/shell across apps. (`sentin8/design/sentin8-flutter-component-library.md`)
+- **One shared Flutter package: `sentin8/sentin8-flutter`** (package name
+  `sentin8`). All platform Flutter infrastructure (native + web) lives
+  there; apps import what they need and resolve it as an intra-tree
+  relative dependency (`path: ../../sentin8/sentin8-flutter`) or by git
+  reference in CI contexts. Native-only features are guarded by conditional
+  imports. Do not copy-paste theme/bootstrap/BFF-client/shell across apps.
+  (`sentin8/sentin8-flutter/DESIGN.md`)
 - **No Flutter app calls backend services directly.** All calls route through
   `Bff8ApiClient → Sentin8:BFF /proxy/{service}/...`. The standalone `stat-sdk`
   direct-HTTP pattern is deprecated.
-- **Design system** (`sentin8/design/sentin8-design-system.md`): 4px grid, glass
+- **Group Dart/Flutter SDKs follow the same one-package rule** where a group
+  ships one (e.g. `wallet8/wallet8-flutter`): shared group Flutter
+  infrastructure in that package, apps importing it - never vendored copies.
+- **Design system** (`sentin8/sentin8-flutter/DESIGN.md`): 4px grid, glass
   panels, Royal Gold `#D4AF37` accent, Inter font, WCAG AA minimum. Tenant branding
   overrides via `sentin8_sys_branding` (org base → env override, non-empty wins).
 
@@ -588,7 +720,7 @@ reference it rather than restating it.
 
 - File-level purpose note near the top; function/type docs for public APIs; intent
   comments on non-trivial security/tenant/protocol logic; generated files identify
-  their source of truth and regeneration process. (`architecture-principles.md` §9)
+  their source of truth and regeneration process.
 
 ### Event-driven execution (serverless-style) - MANDATORY
 
@@ -623,7 +755,7 @@ Producer service
 reaction to an event can subscribe to the stream itself via `bus-client`
 (`sse_consume()` / `consume()` + `POST /v1/ack`) and handle it in-process. This
 is the *preferred* path when the reaction is a first-class concern of an
-existing service (e.g. Bank8:Ledger consuming `payments.instruction.completed` to
+existing service (e.g. Bank8:Ledger consuming `bank8:payments:instruction:completed` to
 regenerate a statement). Sentin8:Func is only for *user-defined* logic that no
 service owns - custom hooks, compliance rules, tenant-authored functions. Do not
 route an event through Sentin8:Func when a service can just consume it directly.
@@ -647,13 +779,13 @@ already runtime-registered. The platform never hardcodes a vertical's triggers.
 {
   "event_triggers": [
     {
-      "event_type": "ledger.posting.committed",
+      "event_type": "bank8:ledger:posting:committed",
       "target": { "kind": "func", "module_id": "fraud-scan", "hook": "on_posting" },
       "consumer_group": "bank8-fraud",
       "retry": { "max_retries": 3, "backoff": "exponential" }
     },
     {
-      "event_type": "payments.instruction.completed",
+      "event_type": "bank8:payments:instruction:completed",
       "target": { "kind": "flow", "logic_id": "statement-regen" }
     }
   ]
@@ -683,8 +815,7 @@ checking whether an event can carry the work.
 Reference: `sentin8-sentin8-bus-technical-design.md` §4.3 (local outbox +
 produce API, consumer groups, DLQ), `sentin8-sentin8-func-technical-design.md`
 (WASM execution, idempotency), `sentin8-sentin8-flow-technical-design.md`
-(workflow triggers), `architecture-principles.md` §4.14 (runtime domain
-registry), §6.6/§6.7/§6.8 (database-per-vertical, producer path, audit API).
+(workflow triggers)), §6.6/§6.7/§6.8 (database-per-vertical, producer path, audit API).
 
 ---
 
