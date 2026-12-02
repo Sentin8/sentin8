@@ -93,7 +93,7 @@ group docs are `{group}/README.md` + `DESIGN.md` + `BUSINESS.md`.
 | `serv8/` | extension | `serv-8` | `1.0.0` | `serv8-sdk` `serv8-sdk-v1.3.0` | `vertical-registry.json` (`kind: extension`), `catalog.json`, `registry.md` | `serv8-e2e` (`guard` no-backdoor gate) | `serv8/AGENTS.md` |
 | `trade8/` | vertical | `Trade8-dev` | `1.0.0` | `trade8-sdk` `trade8-v1.0.1` | `catalog.json` | none yet | `trade8/AGENTS.md` |
 | `wallet8/` | vertical | `Wallet8-dev` | `1.0.0` | `wallet8-sdk` `wallet8-v1.1.2` (+ `wallet8-flutter`) | `catalog.json` | `wallet8-e2e` | `wallet8/AGENTS.md` |
-| `dev8/` | extension | `Dev8-dev` | `1.0.0` | `dev8-sdk` `dev8-v1.0.0` | `vertical-registry.json` (`kind: extension`), `catalog.json`, `registry.md` | none yet (the runner is CI, not a suite) | `dev8/AGENTS.md` |
+| `dev8/` | extension | `Dev8-dev` | `1.0.0` | `dev8-sdk` `dev8-v1.0.1` | `vertical-registry.json` (`kind: extension`), `catalog.json`, `registry.md` | `dev8-e2e` (guard no-backdoor gate) | `dev8/AGENTS.md` |
 
 The aggregation root `Makefile` (this repo) builds and boots the tree in DAG
 order: platform group first, then the group list it declares
