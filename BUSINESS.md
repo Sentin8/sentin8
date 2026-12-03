@@ -1,5 +1,7 @@
 # sentin8/ Platform Group - Business Requirements & Functionality
 
+> Autonomous, Quantum-Safe, Ultra-Low-Latency Enterprise Core
+
 > Audience: product owners, business analysts, and anyone evaluating what
 > the platform group **does for the business**. For architecture read
 > `README.md`/`DESIGN.md`; for the split's design of record read

@@ -1,5 +1,7 @@
 # sentin8/ Platform Group - Detailed Design
 
+> Autonomous, Quantum-Safe, Ultra-Low-Latency Enterprise Core
+
 > **Audience**: maintainers and architects modifying the platform group.
 > For the overview read `README.md`; for business scope read `BUSINESS.md`.
 > The repository-split design of record is

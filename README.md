@@ -1,5 +1,7 @@
 # sentin8/ - Platform Group
 
+> Autonomous, Quantum-Safe, Ultra-Low-Latency Enterprise Core
+
 > The Sentin8 platform: identity (Auth/Prox), bus, storage, cron, flow,
 > func, dash, ai, CLI, captain, Flutter SDK. All repositories are
 > independent git repos; this folder is a plain group directory (RS §4.4).
