@@ -7,7 +7,8 @@
 > independent git repos; this folder is a plain group directory (RS §4.4).
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Docs](https://img.shields.io/badge/docs-read-3aa757.svg)](BUSINESS.md)
+[![Docs](https://img.shields.io/badge/docs/read-3aa757.svg)](https://sentin8.dev/docs/)
+[![Website](https://img.shields.io/badge/website-sentin8.dev-1a73e8.svg)](https://sentin8.dev)
 
 The Sentin8 platform: the shared library workspace (`sentin8-sdk`), the two
 starters (`sentin8-cli`, `sentin8-captain`), the platform services, the
