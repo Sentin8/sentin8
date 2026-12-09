@@ -17,7 +17,7 @@
 SHELL := /bin/bash
 CARGO ?= cargo
 
-SERVICES := auth acme proxy bus db storage post push stat secrets sign func cron flow ai sys app bff web
+SERVICES := auth acme proxy bus db storage post push stat secrets sign func cron flow ai infer sys app bff web
 
 # Cargo profile flag: empty = dev/debug (default), --release = release.
 # Set it on the command line (RELEASE=--release make start) or use the
@@ -113,6 +113,34 @@ help: ## Show this help
 
 build: build-sdk build-flutter build-starters build-services ## Build the group in DAG order (RELEASE=--release for release)
 
+# ── Accelerator builds (opt-in, per service) ─────────────────────────────
+# The DEFAULT build is CPU-only and portable to any host (infer DESIGN
+# invariant 7). An accelerated backend is a per-service cargo feature, not
+# a global default: it needs its toolchain on the BUILD host (CUDA needs
+# `nvcc` from the NVIDIA toolkit) and must never break a CPU fleet's
+# build. Set INFER_CUDA=1 to build sentin8:infer with the CUDA backend;
+# every other service stays plain. A CUDA-built binary still boots and
+# runs on a CPU-only host - cudarc loads the driver with dlopen at
+# runtime, so device::select() falls back to CPU when no GPU is present
+# (that is the auto-pickup: it prefers the GPU whenever one is available).
+INFER_CUDA ?=
+ifeq ($(INFER_CUDA),1)
+CARGO_FEATURES_infer := cuda
+endif
+
+# Toolkit discovery for the CUDA build - never a hardcoded machine path:
+# CUDA_HOME wins, else `nvcc` on PATH, else the conventional /usr/local/cuda
+# symlink. CUDARC_CUDA_VERSION pins cudarc's toolkit gate to the newest
+# version it lists (13.4) since newer toolkits (13.5+) are runtime
+# compatible but not yet in its table; override for an older toolkit.
+CUDA_HOME ?= $(shell if command -v nvcc >/dev/null 2>&1; then dirname $$(dirname $$(command -v nvcc)); elif [ -d /usr/local/cuda ]; then echo /usr/local/cuda; fi)
+CUDA_VERSION_OVERRIDE ?= 13040
+
+build-infer-cuda: build-sdk build-starters ## Build sentin8:infer with the CUDA backend (needs nvcc)
+	@CUDA_HOME=$(CUDA_HOME) CUDA_PATH=$(CUDA_HOME) PATH=$(CUDA_HOME)/bin:$$PATH \
+		CUDARC_CUDA_VERSION=$(CUDA_VERSION_OVERRIDE) \
+		$(MAKE) --no-print-directory build-one SERVICE=infer CARGO_FEATURES_infer=cuda
+
 # build-flutter - the UI bundles the fleet SERVES are build artifacts of
 # their app repos (`flutter build web`). The fleet does not rebuild them:
 # sentin8-auth serves `sentin8-auth-ui/build/web` (SENTIN8_AUTH_UI_DIR) and
@@ -155,7 +183,7 @@ build-services: build-starters ## Build the 18 platform service repos
 # Arguments: SERVICE=<repo-suffix> (e.g. SERVICE=auth), RELEASE as usual.
 build-one:
 	@set -a; . ../.env; set +a; export SQLX_OFFLINE=true; \
-	cd sentin8-$(SERVICE) && $(call stamp_env,sentin8-$(SERVICE)) $(CARGO) build $(RELEASE)
+	cd sentin8-$(SERVICE) && $(call stamp_env,sentin8-$(SERVICE)) $(CARGO) build $(RELEASE) $(if $(CARGO_FEATURES_$(SERVICE)),--features $(CARGO_FEATURES_$(SERVICE)))
 
 # clean — every child repo's own clean (cargo/flutter target/ + their
 # local .run .run/logs .tmp), including start-adjacent repos (cli,
@@ -191,7 +219,7 @@ clean: ## Clean every child repo (target/, build artifacts, local .run/.tmp)
 # the start-services list (captain up) or the sentin8-boot allow-list
 # (captain down). The CLI owns the cold-boot `SENTIN8_SERVICES` export —
 # the Makefile never sets it.
-PLATFORM_SERVICES := sentin8:captain,sentin8:acme,sentin8:auth,sentin8:sys,sentin8:bus,sentin8:proxy,sentin8:db,sentin8:storage,sentin8:post,sentin8:push,sentin8:stat,sentin8:secrets,sentin8:sign,sentin8:func,sentin8:cron,sentin8:flow,sentin8:ai,sentin8:app,sentin8:bff,sentin8:web
+PLATFORM_SERVICES := sentin8:captain,sentin8:acme,sentin8:auth,sentin8:sys,sentin8:bus,sentin8:proxy,sentin8:db,sentin8:storage,sentin8:post,sentin8:push,sentin8:stat,sentin8:secrets,sentin8:sign,sentin8:func,sentin8:cron,sentin8:flow,sentin8:ai,sentin8:infer,sentin8:app,sentin8:bff,sentin8:web
 
 # Ingress bind precondition (PORTBIND-1, packaging DESIGN §4.1). The proxy
 # binds :443 (and the ACME :80 listener when SENTIN8_PROXY_HTTP_PORT is
