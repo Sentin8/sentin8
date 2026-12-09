@@ -21,7 +21,7 @@ graph TD
         SDK["sentin8-sdk (tag sdk-v0.1.0)<br/>core + identity + tls + bus + shield<br/>+ shell + sdk-crates + facade"]
         CLI["sentin8-cli"]
         CAPT["sentin8-captain"]
-        SVCS["17 x sentin8-{svc}"]
+        SVCS["the sentin8-{svc} platform services"]
         FLUT["sentin8-flutter + apps"]
         E2E["sentin8-e2e"]
         PACK["sentin8-packaging"]
@@ -42,7 +42,7 @@ document references this section instead of restating it.
 
 | Concept | What it is | Who it serves |
 |---|---|---|
-| **Sentin8** | The platform: the shared plane every domain unit runs on (identity, TLS, bus, storage, shield, dash, bff, AI) | Every domain unit |
+| **Sentin8** | The platform: the shared plane every domain unit runs on (identity, TLS, bus, storage, shield, dash, bff, AI, the in-fleet model runtime) | Every domain unit |
 | **Vertical** | A business domain sold as its own product line, under its own brand and regulatory regime | A market outside the company |
 | **Extension** | A domain that extends the platform's own operation rather than addressing an external market | The organisation that operates Sentin8 |
 
@@ -60,7 +60,7 @@ banking, sold to a bank.
 graph TD
     subgraph PLAT["Sentin8 - the platform (shared plane)"]
         SDK["sentin8-sdk"]
-        CORE["identity · tls · bus · storage<br/>shield · dash · bff · auth · ai"]
+        CORE["identity · tls · bus · storage<br/>shield · dash · bff · auth · ai<br/>infer (in-fleet model runtime)"]
     end
     subgraph DOM["Domain units (all built by vertical init / enroll)"]
         subgraph VERT["Verticals - external markets"]
@@ -124,7 +124,7 @@ any service; tiers are health-gated (D6: each tier waits for `Active`,
 bounded by `SENTIN8_CAPTAIN_TIER_GATE_TIMEOUT`, default 60s).
 
 ```
-tier 1  acme            tier 4  db storage post cron stat secrets func flow ai
+tier 1  acme            tier 4  db storage post cron stat secrets func flow ai infer
 tier 2  auth, proxy     tier 5  sys, app
 tier 3  bus             tier 6  bff, web
 ```
@@ -896,6 +896,7 @@ graph TD
         SHIELD["Shield<br/>authorization"]
         SEC["sentin8:secrets<br/>credentials"]
         STAT["sentin8:stat<br/>metrics"]
+        INFER["sentin8:infer<br/>in-fleet model runtime"]
     end
     LOOP --> FUNC
     LOOP --> FLOW
@@ -903,6 +904,7 @@ graph TD
     LOOP --> RES
     LOOP --> COST
     LOOP --> MCP
+    LOOP -->|OpenAI-compatible provider route| INFER
     MCP --> FUNC
     MCPI --> FUNC
     A2A --> LOOP
@@ -930,6 +932,7 @@ graph TD
 | 10 | Injection defence (layered) | `ai` | tool boundary | no |
 | 11 | Cost attribution and chargeback | `ai` + `bill8` | Bus + billing API | no |
 | 12 | OTLP observability | SDK middleware | traces | no |
+| 13 | Sovereign inference (turns answered inside the deployment) | `infer` | own schema + Storage artifacts | yes - `sentin8:infer` |
 
 ### 10.3 Sequencing and the reason for the order
 

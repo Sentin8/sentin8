@@ -34,6 +34,7 @@
 | Orchestration | `sentin8-sys`, `sentin8-app` | Orgs, environments, app store |
 | Client access | `sentin8-bff`, `sentin8-web` | Tokens never reach browsers; app hosting |
 | AI | `sentin8-ai` | Embeddings/completions as a shared capability |
+| In-fleet model runtime | `sentin8-infer` | Chat and embeddings served inside the deployment, so an AI feature neither depends on an outside provider nor sends its data out |
 | Self-healing boot | `make start` (provision-on-boot) | A reset never leaves the platform half-provisioned: the boot the operator already runs converges every service's identity rows automatically |
 | Stable UI delivery | `make build` + served Flutter bundles | The sign-in/admin UI never silently disappears between resets - missing bundles are rebuilt or named loudly at boot |
 | One instance per service | captain duplicate-instance sweep | The ingress can never round-robin a healthy and a broken copy of the same service - the fleet self-converges |

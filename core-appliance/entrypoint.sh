@@ -6,7 +6,7 @@
 #
 # The core appliance entrypoint (group DESIGN.md §3.3, captain DESIGN
 # §11.11): boot the appliance captain against the shared infra and let it
-# spawn the 17 platform services from the bind-mounted target trees. The
+# spawn the platform services from the bind-mounted target trees. The
 # appliance identity is 127.0.0.1 (compose sets
 # SENTIN8_CAPTAIN_LOCAL_IP) - the loopback truth model.
 #
@@ -62,7 +62,7 @@ export SENTIN8_AUTH_UI_DIR=/opt/sentin8/auth-ui-web
 # compose block fills the default DSNs; this pass rewrites operator
 # values (any other host than the loopback forms passes through untouched).
 PG_PORT="${SENTIN8_PG_PORT:-5432}"
-for svc in acme ai app auth bff bus captain cron db flow func post proxy \
+for svc in acme ai app auth bff bus captain cron db flow func infer post proxy \
            secrets sign stat storage sys web; do
     var="SENTIN8_${svc^^}_DATABASE_URL"
     if [ -n "${!var:-}" ]; then
@@ -87,7 +87,7 @@ fi
 # mounted content in place (upgrade-instance works verbatim; the LINK
 # target is the mounted path, never a copied file).
 PREFIX=/usr/bin
-for svc in acme ai app auth bff bus captain cli cron db flow func post proxy \
+for svc in acme ai app auth bff bus captain cli cron db flow func infer post proxy \
            secrets sign stat storage sys web; do
     bin="/opt/sentin8/sentin8-${svc}/target/release/sentin8-${svc}"
     if [ -x "$bin" ]; then

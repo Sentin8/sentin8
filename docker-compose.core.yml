@@ -6,7 +6,7 @@
 # The core appliance (group DESIGN.md §3.3 - COREAP, captain DESIGN §11.11).
 #
 # The dev split-plane: the platform CORE (postgres + valkey + one "machine"
-# container running captain and the 17 platform services) runs HERE, while
+# container running captain and the platform services) runs HERE, while
 # verticals run as host processes. A second compose project (name:
 # sentin8core) next to the base infra - never started implicitly; the
 # single-machine profile (`docker-compose.yml` + `make start`) stays the
@@ -126,7 +126,7 @@ services:
       retries: 10
     restart: unless-stopped
 
-  # ── The core machine (captain + the 17 platform services) ────────────────
+  # ── The core machine (captain + the platform services) ────────────────────
   core:
     image: sentin8-core:dev
     build:
@@ -208,6 +208,8 @@ services:
       SENTIN8_ACME_POLICY_DATABASE_URL: "postgres://sentin8_acme_service@sentin8core-postgres:5432/sentin8"
       SENTIN8_AI_DATABASE_URL: "postgres://sentin8_ai_service@sentin8core-postgres:5432/sentin8"
       SENTIN8_AI_POLICY_DATABASE_URL: "postgres://sentin8_ai_service@sentin8core-postgres:5432/sentin8"
+      SENTIN8_INFER_DATABASE_URL: "postgres://sentin8_infer_service@sentin8core-postgres:5432/sentin8"
+      SENTIN8_INFER_POLICY_DATABASE_URL: "postgres://sentin8_infer_service@sentin8core-postgres:5432/sentin8"
       SENTIN8_APP_DATABASE_URL: "postgres://sentin8_app_service@sentin8core-postgres:5432/sentin8"
       SENTIN8_APP_POLICY_DATABASE_URL: "postgres://sentin8_app_service@sentin8core-postgres:5432/sentin8"
       SENTIN8_AUTH_DATABASE_URL: "postgres://sentin8_auth_service@sentin8core-postgres:5432/sentin8"

@@ -3,7 +3,7 @@
 > Autonomous, Quantum-Safe, Ultra-Low-Latency Enterprise Core
 
 > The Sentin8 platform: identity (Auth/Prox), bus, storage, cron, flow,
-> func, dash, ai, CLI, captain, Flutter SDK. All repositories are
+> func, dash, ai, infer, CLI, captain, Flutter SDK. All repositories are
 > independent git repos; this folder is a plain group directory (RS §4.4).
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
@@ -31,7 +31,7 @@ directory (RS §4.4).
 | `sentin8-sdk` | THE shared workspace: all platform crates + service SDK crates + facade crate `sentin8` (tag `sdk-v0.1.0`) |
 | `sentin8-cli` | Starter: platform bootstrap (`db bootstrap` → platform.sql), composable enrollment, captain control |
 | `sentin8-captain` | Starter: process supervisor, health-gated tier spawning (D6) |
-| `sentin8-{svc}` × 18 | Platform services: auth, acme, proxy, bus, db, storage, post, stat, secrets, sign, func, cron, flow, ai, sys, app, bff, web |
+| `sentin8-{svc}` | Platform services: auth, acme, proxy, bus, db, storage, post, stat, secrets, sign, func, cron, flow, ai, infer, sys, app, bff, web |
 | `sentin8-flutter` | Shared Flutter package (native + web infra) |
 | `sentin8-site-engine` | `@sentin8/site-engine` - the shared Docusaurus engine (theme, components, harvester, site scaffolder) behind sentin8.dev + every `{vertical}.dev` site (WEB) |
 | `sentin8-site` | The public platform website at sentin8.dev (Docusaurus on the site engine; harvests the unit repos' docs trios) |
