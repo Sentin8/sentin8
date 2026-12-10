@@ -932,7 +932,7 @@ graph TD
 | 10 | Injection defence (layered) | `ai` | tool boundary | no |
 | 11 | Cost attribution and chargeback | `ai` + `bill8` | Bus + billing API | no |
 | 12 | OTLP observability | SDK middleware | traces | no |
-| 13 | Sovereign inference (turns answered inside the deployment) | `infer` | own schema + Storage artifacts | yes - `sentin8:infer` |
+| 13 | Sovereign inference (AI inference answered inside the deployment) | `infer` | own schema + Storage artifacts | yes - `sentin8:infer` |
 
 ### 10.3 Sequencing and the reason for the order
 
