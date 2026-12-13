@@ -415,6 +415,7 @@ start: ## Start the PLATFORM fleet (core scope, STARTSCOPE-1; RELEASE=--release 
 	export SENTIN8_PG_POOL_MAX=$${SENTIN8_PG_POOL_MAX:-8}; \
 	set -a; . ../.env; set +a; \
 	eval "export $(RUNDIR_ENV)"; \
+	export SQLX_OFFLINE=true; \
 	cd sentin8-cli; \
 	if $(call stamp_env,sentin8-cli) $(CARGO) run $(RELEASE) --quiet --bin sentin8-cli -- captain services --no-infra >/dev/null 2>&1; then \
 		echo "→ captain up — starting the platform core via API (idempotent)"; \
@@ -427,10 +428,12 @@ start: ## Start the PLATFORM fleet (core scope, STARTSCOPE-1; RELEASE=--release 
 stop: ## Stop the whole fleet (graceful; never pkill)
 	@set -a; . ../.env; set +a; \
 	eval "export $(RUNDIR_ENV)"; \
+	export SQLX_OFFLINE=true; \
 	cd sentin8-cli && $(call stamp_env,sentin8-cli) $(CARGO) run $(RELEASE) --quiet --bin sentin8-cli -- captain stop
 
 status: ## Fleet status (per-service instances, health, latency)
 	@eval "export $(RUNDIR_ENV)"; \
+	export SQLX_OFFLINE=true; \
 	cd sentin8-cli && $(call stamp_env,sentin8-cli) $(CARGO) run $(RELEASE) --quiet --bin sentin8-cli -- captain services
 
 # Profile wrappers — make foo-release == RELEASE=--release make foo, and
@@ -588,6 +591,9 @@ ENROLL_PATHS := $(shell for d in sentin8-*/; do [ -f "$$d/service-registration.j
 
 enroll: ## Enroll every platform service fragment (derived; bootstraps first when the DB is virgin - CLI DESIGN §4.9a)
 	@test -n "$(ENROLL_PATHS)" || { echo 'No service-registration.json fragments found.'; exit 1; }
+	@set -a; . ../.env; set +a; \
+	eval "export $(RUNDIR_ENV)"; \
+	export SQLX_OFFLINE=true; \
 	cd sentin8-cli && $(call stamp_env,sentin8-cli) $(CARGO) run $(RELEASE) --quiet --bin sentin8-cli -- vertical enroll \
 		$(ENROLL_PATHS)
 
