@@ -83,7 +83,7 @@ group docs are `{group}/README.md` + `DESIGN.md` + `BUSINESS.md`.
 | Group | Kind | Org | VERSION | SDK facade (current tag) | Registry files | E2E suite | Agents file |
 |---|---|---|---|---|---|---|---|
 | `sentin8/` | platform | `Sentin8` | syncs `sdk-v1.0.6` | `sentin8/sentin8-sdk` (one workspace) | per-repo `build-info` + enroll | `sentin8/sentin8-e2e` | `sentin8/AGENTS.md` (synced copy of this file) |
-| `bank8/` | vertical | `Bank8-dev` | `1.0.0` | `bank8-sdk` `bank8-v1.1.1` | `catalog.json` | `bank8-e2e` (web + Android/Patrol) | `bank8/AGENTS.md` |
+| `bank8/` | vertical | `Bank8-dev` | `1.0.0` | `bank8-sdk` `bank8-v1.0.1` | `catalog.json` | `bank8-e2e` (web + Android/Patrol) | `bank8/AGENTS.md` |
 | `bill8/` | vertical | `commerce8` | `1.0.0` | `bill8-sdk` `bill8-v1.0.1` | `catalog.json` | none yet | `bill8/AGENTS.md` |
 | `email8/` | vertical | `Email8-dev` | `1.0.0` | `email8-sdk` `email8-v1.0.3` | `catalog.json` | `email8-e2e` | `email8/AGENTS.md` |
 | `exchange8/` | vertical | `Exchange8-dev` | `1.0.0` | `exchange8-sdk` `exchange8-v1.0.1` | `catalog.json` | none yet | `exchange8/AGENTS.md` |
