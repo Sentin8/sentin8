@@ -52,9 +52,9 @@ The classification test is about the **market**, not the shape:
 > organisation operating Sentin8. It is an **Extension** when that
 > organisation is its user. Same mechanism, different market.
 
-Serv8 is the reference Extension: it is IT service management, used by the
-operator to run the services it delivers. Bank8 is the reference Vertical: it is
-banking, sold to a bank.
+A service-management unit is the reference Extension: the operator uses it to
+run the services it delivers. A banking unit is the reference Vertical: it is
+sold to a bank.
 
 ```mermaid
 graph TD
@@ -64,29 +64,17 @@ graph TD
     end
     subgraph DOM["Domain units (all built by vertical init / enroll)"]
         subgraph VERT["Verticals - external markets"]
-            B["Bank8"]
-            H["Hotel8"]
-            T["Trade8"]
-            E["Exchange8"]
-            BL["Bill8"]
-            EM["Email8"]
-            OF["OpenFin8"]
-            W["Wallet8"]
-            H8["Health8<br/>(planned)"]
+            V1["vertical A"]
+            V2["vertical B"]
+            VN["... other verticals"]
         end
         subgraph EXT["Extensions - the operator's own operation"]
-            S["Serv8"]
+            S["extension"]
         end
     end
-    B -->|"sentin8 facade pin only"| SDK
-    H --> SDK
-    T --> SDK
-    E --> SDK
-    BL --> SDK
-    EM --> SDK
-    OF --> SDK
-    W --> SDK
-    H8 --> SDK
+    V1 -->|"sentin8 facade pin only"| SDK
+    V2 --> SDK
+    VN --> SDK
     S --> SDK
     S -.->|"operated by the same organisation"| PLAT
 ```
@@ -100,11 +88,11 @@ enroll`. Nothing in the shape of a repo reveals its class, so it is data:
   (`VerticalRegistry::kind`, applied to every `sys.vertical_services` row at
   enroll);
 - the documentation declares it in the unit's doc titles, e.g.
-  `# serv8 - Detailed Design Document (Extension)`.
+  `# example - Detailed Design Document (Extension)`.
 
 **Kind and status are orthogonal.** A planned domain unit carries its kind and a
-status separately; do not invent a third class for "not built yet". Health8 is a
-planned Vertical (`health8/` holds only its design corpus).
+status separately; do not invent a third class for "not built yet". A planned
+Vertical holds only its design corpus until its services ship.
 
 **Naming rules.**
 
@@ -267,9 +255,9 @@ sequenceDiagram
 - **Identity binding is vertical-agnostic**: the map row derives from
   the service's declared `PgRole.role` + the workload name the service
   already self-describes (`service_type` in the registration JSON).
-  Enroll creates role + map row in one pass; `bank8_ledger_service`
-  binds to `m2m-bank8:ledger` without any platform code knowing
-  `bank8` exists.
+  Enroll creates role + map row in one pass; `example_ledger_service`
+  binds to `m2m-example:ledger` without any platform code knowing
+  `example` exists.
 - **Client**: `sentin8_config::pg_pool::connect` becomes the single
   cert-presenting factory (mirroring `sentin8_middleware::valkey_client`)
   - every DB connect site in the tree routes through it. It resolves
@@ -780,7 +768,7 @@ implicitly.
 
 The platform owns database `sentin8`, schema-per-service (`auth`, `bus`,
 `sys`, …), RLS on every tenant table, plus the enroll-provisioned per-
-vertical databases (`bank8`, `hotel8`, …). The CLI repo owns
+vertical databases (each vertical's own DB). The CLI repo owns
 `migrations/platform.sql` (roles, schemas, grants); each service repo owns
 its `sql/init.sql` (schema + outbox + audit journal). Per-repo `.sqlx`
 offline caches are committed - consumer builds need no live PG.
@@ -930,7 +918,7 @@ graph TD
 | 8 | Evaluation practice (judge + CI gate) | `ai` | inference | no |
 | 9 | AI Act evidence pack | `ai` | audit journal | no |
 | 10 | Injection defence (layered) | `ai` | tool boundary | no |
-| 11 | Cost attribution and chargeback | `ai` + `bill8` | Bus + billing API | no |
+| 11 | Cost attribution and chargeback | `ai` + the billing vertical | Bus + billing API | no |
 | 12 | OTLP observability | SDK middleware | traces | no |
 | 13 | Sovereign inference (AI inference answered inside the deployment) | `infer` | own schema + Storage artifacts | yes - `sentin8:infer` |
 

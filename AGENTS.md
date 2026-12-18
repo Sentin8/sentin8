@@ -307,11 +307,11 @@ Rules:
 All Sentin8:Bus event names MUST use the format `vertical:service:resource:operation`
 with ALL segments separated by colons (`:`). No dots (`.`) in event names.
 
-**Correct**: `sentin8:auth:user:created`, `bank8:ledger:account:updated`, `hotel8:pms:reservation:created`
+**Correct**: `sentin8:auth:user:created`, `example:ledger:account:updated`, `example:pms:reservation:created`
 
-**Wrong**: `sentin8:auth.user.created`, `bank8:ledger.account.updated`
+**Wrong**: `sentin8:auth.user.created`, `example:ledger.account.updated`
 
-The first segment is the vertical/domain (`sentin8`, `bank8`, `hotel8`), the second
+The first segment is the vertical/domain (`sentin8` or a vertical's own), the second
 is the service (`auth`, `ledger`, `pms`), followed by resource and operation segments.
 This matches the OAuth scope naming convention (`{vertical}:{service}:{resource}:{action}`).
 
@@ -320,12 +320,11 @@ This matches the OAuth scope naming convention (`{vertical}:{service}:{resource}
 ## No vertical references in sentin8 services
 
 Sentin8 platform services (`sentin8/`) must NEVER reference vertical-specific
-tables, services, or logic (e.g. `openfin8_ca_provider_profiles`,
-`bank8_ledger_accounts`, `hotel8_*`). The platform emits
+tables, services, or logic (e.g. `{vertical}_provider_profiles`,
+`{vertical}_ledger_accounts`, `{vertical}_*`). The platform emits
 `sentin8:sys:service:updated` events via Sentin8:Bus - vertical services
-(bank8-ledger, openfin8-ca, hotel8-*) consume these events and perform their
-own per-tenant initialization (seeding internal accounts, registering FDX
-provider profiles, etc.). This is the **event-driven env-init pattern** -
+consume these events and perform their own per-tenant initialization
+(seeding internal accounts, registering provider profiles, etc.). This is the **event-driven env-init pattern** -
 This is the zero-compile-time-vertical-knowledge rule.
 
 ---
@@ -669,7 +668,7 @@ service `DESIGN.md` may tighten them, never loosen them.
   exists). Dependency direction is strictly one-way: sentin8 ← groups.
 - **Crate namespace (`{group}::{leaf}`)** - every crate in a group carries
   the group's namespace and is imported through the facade crate of the
-  `{group}-sdk` repo (e.g. `use bank8::ledger::contracts::…`). Consumers
+  `{group}-sdk` repo (e.g. `use {group}::ledger::contracts::…`). Consumers
   never import a leaf crate directly (`{workspace}_{leaf}::…` is banned).
   A service imports platform code through the `sentin8` facade and group
   code through its own facade, both as git-tag-pinned dependencies - never
@@ -684,19 +683,19 @@ service `DESIGN.md` may tighten them, never loosen them.
 - **Captain catalog entries are runtime-registered** via the group root
   `catalog.json` + `SENTIN8_CAPTAIN_CATALOG_PATHS` - never by modifying the
   captain binary.
-- **Bank8:Ledger delegates scheduling to Sentin8:Cron and contract hooks to
-  Sentin8:Func.** It does NOT run its own scheduler or compile/run WASM directly.
-  (`bank8/bank8-ledger/DESIGN.md`)
-- **Bank8:Payments delegates step execution to Sentin8:Flow** and calls
-  Bank8:Ledger for financial movement - never shadow-writes ledger balances.
-  (`bank8/bank8-payments/DESIGN.md`)
-- **OpenFin8 enforces consent checks on every provider request and applies CSDF
-  data minimization.** Never store raw access tokens/private keys in DB rows.
-  (`design/sentin8-openfin8-vertical-split-design.md`)
-- **Hotel8 services** (PMS, POS, Distrib, Loyalty, Meta, Upsell) follow the same
-  platform patterns platform-wide and delegate payments to Bill8:Payments and
-  Bill8:Ledger. Hotel8:HIP is a composition of platform services (BFF/Dash/App/Auth/Bus),
-  not a standalone service. (`hotel8/hotel8-pms/DESIGN.md`)
+- **A group's ledger service delegates scheduling to Sentin8:Cron and contract
+  hooks to Sentin8:Func.** It does NOT run its own scheduler or compile/run WASM
+  directly.
+- **A group's payments service delegates step execution to Sentin8:Flow** and
+  calls its ledger service for financial movement - never shadow-writes ledger
+  balances.
+- **A consent-enforcing service checks consent on every provider request and
+  applies data minimization.** Never store raw access tokens/private keys in DB
+  rows.
+- **A group's hospitality services** follow the same platform patterns
+  platform-wide and delegate payments to their group's payments and ledger
+  services. A composition of platform services (BFF/Dash/App/Auth/Bus) is not a
+  standalone service.
 
 ### Flutter / SDK conventions
 
@@ -711,7 +710,7 @@ service `DESIGN.md` may tighten them, never loosen them.
   `Bff8ApiClient → Sentin8:BFF /proxy/{service}/...`. The standalone `stat-sdk`
   direct-HTTP pattern is deprecated.
 - **Group Dart/Flutter SDKs follow the same one-package rule** where a group
-  ships one (e.g. `wallet8/wallet8-flutter`): shared group Flutter
+  ships one (e.g. `{group}/{group}-flutter`): shared group Flutter
   infrastructure in that package, apps importing it - never vendored copies.
 - **Design system** (`sentin8/sentin8-flutter/DESIGN.md`): 4px grid, glass
   panels, Royal Gold `#D4AF37` accent, Inter font, WCAG AA minimum. Tenant branding
@@ -756,8 +755,8 @@ Producer service
 reaction to an event can subscribe to the stream itself via `bus-client`
 (`sse_consume()` / `consume()` + `POST /v1/ack`) and handle it in-process. This
 is the *preferred* path when the reaction is a first-class concern of an
-existing service (e.g. Bank8:Ledger consuming `bank8:payments:instruction:completed` to
-regenerate a statement). Sentin8:Func is only for *user-defined* logic that no
+existing service (e.g. a ledger service consuming
+`{group}:payments:instruction:completed` to regenerate a statement). Sentin8:Func is only for *user-defined* logic that no
 service owns - custom hooks, compliance rules, tenant-authored functions. Do not
 route an event through Sentin8:Func when a service can just consume it directly.
 
@@ -780,13 +779,13 @@ already runtime-registered. The platform never hardcodes a vertical's triggers.
 {
   "event_triggers": [
     {
-      "event_type": "bank8:ledger:posting:committed",
+      "event_type": "{group}:ledger:posting:committed",
       "target": { "kind": "func", "module_id": "fraud-scan", "hook": "on_posting" },
-      "consumer_group": "bank8-fraud",
+      "consumer_group": "{group}-fraud",
       "retry": { "max_retries": 3, "backoff": "exponential" }
     },
     {
-      "event_type": "bank8:payments:instruction:completed",
+      "event_type": "{group}:payments:instruction:completed",
       "target": { "kind": "flow", "logic_id": "statement-regen" }
     }
   ]

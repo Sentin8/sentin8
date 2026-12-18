@@ -60,9 +60,9 @@ definition is `DESIGN.md` §1.1; this is the business view.
 | **Extension** | A domain the company uses to run its own operation - it is not sold into a market | The company itself, as operator |
 
 **The business rule behind the split.** An Extension is not a smaller Vertical
-and not a prototype: it is a domain whose value is realised internally. Serv8
-(IT service management) is the reference Extension - the operator runs its
-delivered services through it. Bank8 (banking) is the reference Vertical - the
+and not a prototype: it is a domain whose value is realised internally. A
+service-management unit is the reference Extension - the operator runs its
+delivered services through it. A banking unit is the reference Vertical - the
 company sells it to a bank.
 
 **What this changes in practice:**
