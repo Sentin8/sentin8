@@ -60,7 +60,7 @@ sold to a bank.
 graph TD
     subgraph PLAT["Sentin8 - the platform (shared plane)"]
         SDK["sentin8-sdk"]
-        CORE["identity · tls · bus · storage<br/>shield · dash · bff · auth · ai<br/>infer (in-fleet model runtime)"]
+        CORE["identity · tls · bus · storage<br/>shield · dash · bff · auth · ai<br/>infer · command center"]
     end
     subgraph DOM["Domain units (all built by vertical init / enroll)"]
         subgraph VERT["Verticals - external markets"]
@@ -112,7 +112,7 @@ any service; tiers are health-gated (D6: each tier waits for `Active`,
 bounded by `SENTIN8_CAPTAIN_TIER_GATE_TIMEOUT`, default 60s).
 
 ```
-tier 1  acme            tier 4  db storage post cron stat secrets func flow ai infer
+tier 1  acme            tier 4  db storage post cron stat secrets func flow ai infer command
 tier 2  auth, proxy     tier 5  sys, app
 tier 3  bus             tier 6  bff, web
 ```

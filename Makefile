@@ -17,7 +17,7 @@
 SHELL := /bin/bash
 CARGO ?= cargo
 
-SERVICES := auth acme proxy bus db storage post push stat secrets sign func cron flow ai infer sys app bff web
+SERVICES := auth acme proxy bus db storage post push stat secrets sign func cron flow ai infer command sys app bff web
 
 # Cargo profile flag: empty = dev/debug (default), --release = release.
 # Set it on the command line (RELEASE=--release make start) or use the
@@ -168,7 +168,7 @@ build-starters: build-sdk ## Build cli + captain (before any service)
 	@set -a; . ../.env; set +a; export SQLX_OFFLINE=true; \
 	cd sentin8-captain && $(call stamp_env,sentin8-captain) $(CARGO) build $(RELEASE)
 
-build-services: build-starters ## Build the 18 platform service repos
+build-services: build-starters ## Build the platform service repos
 	@for s in $(SERVICES); do \
 		echo "=== sentin8-$$s ==="; \
 		$(MAKE) --no-print-directory build-one SERVICE=$$s || exit 1; \
@@ -207,7 +207,7 @@ clean: ## Clean every child repo (target/, build artifacts, local .run/.tmp)
 # catalogs ride SENTIN8_CAPTAIN_CATALOG_PATHS from the root .env.
 
 # (RS §4.5.2): this group's boot scope — the platform CORE
-# only (the 19 sentin8:* service types below; captain boot-skips its own
+# only (the sentin8:* service types below; captain boot-skips its own
 # entry; vertical services are NEVER booted from the platform group's
 # start — their databases and enrollment belong to their own groups'
 # `make start`). The catalog stays the FULL union (the scope pin filters
@@ -219,7 +219,7 @@ clean: ## Clean every child repo (target/, build artifacts, local .run/.tmp)
 # the start-services list (captain up) or the sentin8-boot allow-list
 # (captain down). The CLI owns the cold-boot `SENTIN8_SERVICES` export —
 # the Makefile never sets it.
-PLATFORM_SERVICES := sentin8:captain,sentin8:acme,sentin8:auth,sentin8:sys,sentin8:bus,sentin8:proxy,sentin8:db,sentin8:storage,sentin8:post,sentin8:push,sentin8:stat,sentin8:secrets,sentin8:sign,sentin8:func,sentin8:cron,sentin8:flow,sentin8:ai,sentin8:infer,sentin8:app,sentin8:bff,sentin8:web
+PLATFORM_SERVICES := sentin8:captain,sentin8:acme,sentin8:auth,sentin8:sys,sentin8:bus,sentin8:proxy,sentin8:db,sentin8:storage,sentin8:post,sentin8:push,sentin8:stat,sentin8:secrets,sentin8:sign,sentin8:func,sentin8:cron,sentin8:flow,sentin8:ai,sentin8:infer,sentin8:command,sentin8:app,sentin8:bff,sentin8:web
 
 # Ingress bind precondition (PORTBIND-1, packaging DESIGN §4.1). The proxy
 # binds :443 (and the ACME :80 listener when SENTIN8_PROXY_HTTP_PORT is

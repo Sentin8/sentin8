@@ -115,6 +115,8 @@ make core-up       # core fleet + PG + Valkey in ONE container,
 > docs live in each service repo. Design of record for the split:
 > `../design/sentin8-repository-split-design.md`.
 
+Sentin8:Command is the tenant environment command center: [business requirements](sentin8-command/BUSINESS.md), [architecture overview](sentin8-command/README.md), and [detailed design](sentin8-command/DESIGN.md). Command owns shared tenant configuration conversations, plans, approvals, and recovery; AI is an optional inference dependency.
+
 ---
 
 **Architecture & Design:** sentin8 and its underlying concepts were designed by [Hamid Jahanzad](https://www.linkedin.com/in/hamidjahanzad/).
