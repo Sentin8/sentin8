@@ -27,6 +27,7 @@
 | Eventing: durable streams, triggers, DLQ | `sentin8-bus` | Services integrate without point-to-point APIs |
 | Data + objects | `sentin8-db`, `sentin8-storage` | Tenant-isolated persistence and files |
 | Notifications | `sentin8-post` | Email/SMS/push delivery for all services |
+| Self-hosted SMS | `sentin8-sms` | SMS delivery over the operator's own GSM modems (USB serial or TCP AT bridge) with durable queue, retries, delivery reports, and inbound receipt |
 | Analytics/telemetry | `sentin8-stat` | Product and ops metrics |
 | Secrets | `sentin8-secrets` | Credential storage by reference |
 | E-signature | `sentin8-sign` | Signature ceremonies (AdES/QES) for every product |

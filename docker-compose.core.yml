@@ -228,6 +228,8 @@ services:
       SENTIN8_FLOW_POLICY_DATABASE_URL: "postgres://sentin8_flow_service@sentin8core-postgres:5432/sentin8"
       SENTIN8_FUNC_DATABASE_URL: "postgres://sentin8_func_service@sentin8core-postgres:5432/sentin8"
       SENTIN8_FUNC_POLICY_DATABASE_URL: "postgres://sentin8_func_service@sentin8core-postgres:5432/sentin8"
+      SENTIN8_SMS_DATABASE_URL: "postgres://sentin8_sms_service@sentin8core-postgres:5432/sentin8"
+      SENTIN8_SMS_POLICY_DATABASE_URL: "postgres://sentin8_sms_service@sentin8core-postgres:5432/sentin8"
       SENTIN8_POST_DATABASE_URL: "postgres://sentin8_post_service@sentin8core-postgres:5432/sentin8"
       SENTIN8_POST_POLICY_DATABASE_URL: "postgres://sentin8_post_service@sentin8core-postgres:5432/sentin8"
       SENTIN8_PROXY_DATABASE_URL: "postgres://sentin8_proxy_service@sentin8core-postgres:5432/sentin8"
@@ -266,6 +268,7 @@ services:
       - ${TREE_ROOT}/sentin8/sentin8-infer/target:/opt/sentin8/sentin8-infer/target:ro
       - ${TREE_ROOT}/sentin8/sentin8-flow/target:/opt/sentin8/sentin8-flow/target:ro
       - ${TREE_ROOT}/sentin8/sentin8-func/target:/opt/sentin8/sentin8-func/target:ro
+      - ${TREE_ROOT}/sentin8/sentin8-sms/target:/opt/sentin8/sentin8-sms/target:ro
       - ${TREE_ROOT}/sentin8/sentin8-post/target:/opt/sentin8/sentin8-post/target:ro
       - ${TREE_ROOT}/sentin8/sentin8-proxy/target:/opt/sentin8/sentin8-proxy/target:ro
       - ${TREE_ROOT}/sentin8/sentin8-secrets/target:/opt/sentin8/sentin8-secrets/target:ro
