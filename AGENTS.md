@@ -19,8 +19,9 @@ and the digest is repaired.
 - **No machine-absolute paths** (`/home/...`, `/Users/...`, drive letters)
   in any artifact - repo-relative or runtime-resolved references only;
   dependency pins by git tag, never local path deps or `[patch]` shims.
-- **Scratch files only under `.tmp/`**; never pipe raw output into the
-  transcript - redirect to a `.tmp/` file, then read a small window.
+- **Scratch files only under `/tmp/`** (system temp, never tracked); never
+  pipe raw output into the transcript - redirect to a `/tmp/` file, then
+  read a small window.
 - **Terminal discipline**: no `!` inside double quotes; check every
   command's result before continuing; chain defensively.
 - **Design-first**: no implementation without a design-doc update + a
@@ -94,6 +95,7 @@ group docs are `{group}/README.md` + `DESIGN.md` + `BUSINESS.md`.
 | `trade8/` | vertical | `Trade8-dev` | `1.0.0` | `trade8-sdk` `trade8-v1.0.2` | `catalog.json` | none yet | `trade8/AGENTS.md` |
 | `wallet8/` | vertical | `Wallet8-dev` | `1.0.0` | `wallet8-sdk` `wallet8-v1.0.3` (+ `wallet8-flutter`) | `catalog.json` | `wallet8-e2e` | `wallet8/AGENTS.md` |
 | `dev8/` | extension | `Dev8-dev` | `1.0.0` | `dev8-sdk` `dev8-v1.0.1` | `vertical-registry.json` (`kind: extension`), `catalog.json`, `registry.md` | `dev8-e2e` (guard no-backdoor gate) | `dev8/AGENTS.md` |
+| `simul8/` | extension | `Simul8-dev` | `1.0.0` | `simul8-sdk` (facade + shared simulator runtime) | `vertical-registry.json` (`kind: extension`), `catalog.json`, `registry.md` | `simul8-e2e` | `simul8/AGENTS.md` |
 
 The aggregation root `Makefile` (this repo) builds and boots the tree in DAG
 order: platform group first, then the group list it declares
@@ -178,25 +180,31 @@ workspace) are also banned - dependency pins go by git tag, never path.
 
 ---
 
-## Temporary files - always under `.tmp/`
+## Temporary files - always under `/tmp/`
 
 All temporary files, scratch output, command redirects, and debug artifacts
-MUST be created under `.tmp/` (the workspace-level gitignored directory). Never
-create scratch files at the repo root or in service directories.
+MUST be created under `/tmp/` (the system temporary directory). It is shared by
+every repository on the machine and is never tracked by git, so scratch files
+never dirty a working tree. Never create scratch files at the repo root, in a
+service directory, or inside the source tree.
 
 ```bash
-mkdir -p .tmp
-<command> > .tmp/something.txt 2>&1
-tail -n 200 .tmp/something.txt
+mkdir -p /tmp
+<command> > /tmp/something.txt 2>&1
+tail -n 200 /tmp/something.txt
 ```
 
-- Use `.tmp/` only (never `/.tmp`, repo root, or `.run/logs/`). Pick a
-  descriptive name (e.g. `.tmp/bff-build.log`), reuse it across follow-ups,
-  and `rm` large files when done.
+- Use `/tmp/` only (never the repo root, a service directory, or
+  `.run/logs/`). Pick a descriptive name (e.g. `/tmp/bff-build.log`), prefix
+  it with the unit when several repos are in play (e.g. `/tmp/bank8-ledger-
+  build.log`), reuse it across follow-ups, and `rm` large files when done.
+- A repository's own `.tmp/` directory is tool-owned runtime state (e2e
+  fixtures, conformance capture, CLI homes) - tooling may still write there,
+  but never use it for agent scratch.
 - Never `cat` a multi-MB file into the conversation - use a small `tail`/`head`
   window.
 - Never pipe command output directly into the transcript - redirect to a
-  `.tmp/` file first, then read a small window from it.
+  `/tmp/` file first, then read a small window from it.
 
 ---
 
