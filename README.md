@@ -54,6 +54,22 @@ make start         # cold boot: provision-on-boot converges the platform
 (provision-on-boot, CLI DESIGN §4.2), so identity rows survive any reset
 without remembering to enroll each repo.
 
+### Operator environment profiles
+
+Operating postures live as complete profile files at the tree root
+(`.env.local`, `.env.oidf.staging`, `.env.oidf.prod`); `.env` is a symlink to
+the active one, so every consumer (Makefiles, compose, `dotenvy`, the e2e
+loader) keeps reading the single `.env` path. Design: `DESIGN.md` §3.4.
+
+```bash
+make -C .. env-list              # profiles + the active one
+make -C .. env-show              # profile, domain, ACME issuer
+make -C .. env-use ENV=oidf.prod # activate a profile (refuses while a fleet runs)
+```
+
+A domain change is a fleet reset, not an override: `make stop`,
+`dev-destroy.sh`, `make enroll`, `make start`.
+
 ### Optional: the pgAdmin console
 
 `make infra-up` also brings up a loopback-only pgAdmin 4 at
@@ -68,7 +84,7 @@ make infra-pgadmin-sso-reset    # re-register after a domain or port change
 make infra-reset-pgadmin        # wipe console state (re-reads servers.json)
 ```
 
-The generated state lives under `.run/pgadmin/` and is gitignored. It is
+The generated state lives under `~/.sentin8/pgadmin/` (the state home) and is gitignored. It is
 revalidated on every run: a stored client is reused only when its recorded
 domain/redirect still match AND the recorded issuer still answers discovery
 - otherwise it is re-registered. Design: `DESIGN.md` §3.2.5.
@@ -104,7 +120,7 @@ make core-up       # core fleet + PG + Valkey in ONE container,
   # reverse: stop-instance <host-key> + start sentin8:auth -> back in docker
   ```
 - The appliance captain's control socket is bind-mounted out
-  (`.run/core-sock/captain.sock`) - the host CLI drives it with
+  (`${XDG_RUNTIME_DIR:-{tree}/tmp}/sentin8/core-sock/captain.sock`) - the host CLI drives it with
   kernel-proven peer credentials, no device-flow sign-in for lifecycle ops.
 - `make start` refuses while the appliance is up (double-boot guard).
   First boot converges in waves - captain's last-resort respawner parks

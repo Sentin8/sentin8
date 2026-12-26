@@ -312,7 +312,7 @@ sequenceDiagram
   platform's declarative enrollment (roles + `pgm` certificate-identity
   rows + Valkey ACL users + M2M grant rows) idempotently BEFORE spawning
   the fleet (CLI DESIGN §4.2) - the identity plane self-heals after any
-  `.run/secrets` reset inside the boot the operator already runs; a
+  `{state_dir}/secrets` reset inside the boot the operator already runs; a
   manual `make enroll` remains the operator's convergence surface.
 - **Bootstrap tier**: `db bootstrap` and operator tooling connect as
   the DDL-only superuser via the `postgres-ops` infra pair (CN
@@ -355,7 +355,7 @@ sequenceDiagram
   (operator + every platform service role) re-converge on EVERY
   `db bootstrap` / `vertical enroll` pass (`platform_pg_ident_rows`
   + the pass-collected rows) - the map self-heals after any
-  `.run/secrets` reset without a fleet-wide re-init. The fragment set is
+  `{state_dir}/secrets` reset without a fleet-wide re-init. The fragment set is
   DERIVED, never listed: `make enroll` and the boot pass both enumerate
   the binary prefix's repos and enroll whichever carry
   `service-registration.json` - a new platform repo joins both the
@@ -420,8 +420,8 @@ tree-root `.env`. Three consumers read it and they must never diverge:
 
 1. `infra/pgadmin/pgadmin-oidc-login.sh` - performs DCR against
    `https://auth.ops.sys.${SENTIN8_DOMAIN}/oauth/register` and writes
-   `.run/pgadmin/config_system.py` (0600) plus
-   `.run/pgadmin/sentin8-oidc-client.json`, both keyed to the domain and
+   `~/.sentin8/pgadmin/config_system.py` (0600) plus
+   `~/.sentin8/pgadmin/sentin8-oidc-client.json`, both keyed to the domain and
    redirect URI they were minted for.
 2. `docker-compose.yml` - receives `SENTIN8_DOMAIN` through
    `--env-file ../.env` and uses it only for the auth-host route below.
@@ -646,7 +646,7 @@ same gate pgAdmin failed at.
    land as pgAdmin administrators is a policy decision, not a technical
    one.
 3. **Secret distribution.** The shared secret is per-tree runtime state,
-   so it belongs beside the other generated material under `.run/`.
+   so it belongs beside the other generated material under the state home.
 
 ##### Invariants
 
@@ -654,7 +654,7 @@ same gate pgAdmin failed at.
 2. The console domain always equals `SENTIN8_DOMAIN` from the tree-root
    `.env`; no script, compose file, or generated file may name a domain
    literal.
-3. Generated state lives only under `.run/pgadmin/` (gitignored runtime
+3. Generated state lives only under `~/.sentin8/pgadmin/` (gitignored runtime
    state), never in a tracked file.
 4. The console is reachable only on host loopback; it is never routed
    through the ingress.
@@ -721,7 +721,7 @@ implicitly.
   flags, knobs) and fills only what the operator env left unset
   (fill-when-unset: an operator-set value wins, compose values win only
   as defaults). Appliance-owned runtime paths the operator env cannot
-  name (`SENTIN8_RUN_DIR`/`SENTIN8_LOG_DIR` on the per-appliance `.run`
+  name (`SENTIN8_RUN_DIR`/`SENTIN8_LOG_DIR` on the per-appliance /run + /var/log
   volume, `SENTIN8_CAPTAIN_SOCK` on the host-bind-mounted socket dir,
   `SENTIN8_APP_DIR_HOST_PREFIX`/`..._LOCAL_PREFIX` for the split-plane
   remap, `SENTIN8_AUTH_UI_DIR`) stay entrypoint exports.
@@ -739,7 +739,7 @@ implicitly.
   container makes that fatal.
 - **Host-side control (the bind-mounted socket)**: the appliance's
   captain UDS socket lives on a host-bind-mounted dir
-  (`.run/core-sock/captain.sock` - the docker.sock pattern), so the HOST
+  (`${XDG_RUNTIME_DIR}/sentin8/core-sock/captain.sock` - the docker.sock pattern), so the HOST
   CLI drives the appliance captain with kernel-proven peer credentials
   - no device-flow bearer for lifecycle ops. The CLI's per-key routing
   (CLI DESIGN §4.3) prefers this socket for appliance keys
@@ -763,6 +763,92 @@ implicitly.
   then `compose down -v` (the volume is disposable dev state; the
   bootstrap converge rides `make enroll` on the next `core-up`, the
   bootstrap-if-needed gate owns it).
+
+### 3.4 Operator environment profiles (ENVPROF-1)
+
+The tree-root `.env` is the single configuration input: every group and
+service Makefile sources it, `docker compose` receives it through
+`--env-file`, the Rust shell/CLI load it with `dotenvy::dotenv()`, and
+the e2e engine resolves the tree root by requiring a `.env` beside
+`sentin8/`. Switching operating postures therefore switches ONE file and
+touches no consumer.
+
+Profiles are complete env files at the tree root named `.env.<profile>`
+(`.env.local`, `.env.oidf.staging`, `.env.oidf.prod`). `.env` itself is
+a symlink to the active profile, so every consumer keeps reading the
+same path; the symlink target is the active profile name.
+
+| Profile | Domain | ACME issuer | Purpose |
+|---|---|---|---|
+| `.env.local` | `local.sentin8.dev` | platform CA (`FORCE_INTERNAL=true`) | everyday dev loop |
+| `.env.oidf.staging` | `oidf.sentin8.dev` | Let's Encrypt staging | conformance rig iteration |
+| `.env.oidf.prod` | `oidf.sentin8.dev` | Let's Encrypt production (`acme-v02`) | certification campaign |
+
+Switching is owned by the tree-root Makefile:
+
+```bash
+make env-list             # list the profiles and the active one
+make env-show             # resolved symlink target + domain + issuer
+make env-use ENV=oidf.prod
+```
+
+`env-use` refuses while a fleet is running (captain PID alive in
+`{run_dir}/captain.pid`, or the core appliance container up): a running fleet
+keeps the env it booted with, and a domain change is a fleet reset, not
+an override (RIGMODE-3). A domain switch stays the operator flow:
+`make stop`, `dev-destroy.sh`, `make enroll`, `make start`.
+
+Profile files carry secrets (`SENTIN8_AUTH_MASTER_KEY` and friends) and
+stay operator-local: `.gitignore` excludes `/.env.*` except
+`/.env.example`.
+
+### 3.5 Runtime, log, and state paths (PATHCONV-1)
+
+`.run/` was a catch-all runtime directory, gitignored but non-standard. It
+becomes a conventional local-development layout, mirroring the Debian
+package's FHS contract. Every platform service and every vertical follows
+the same tree, resolved through the `sentin8-config` helpers (never a
+literal in a service):
+
+| Artifact | Local development | Debian production (`systemd`) |
+|---|---|---|
+| Logs | `{tree}/logs/<service>.log` (gitignored) | `/var/log/sentin8/` (`journald` or logrotate file) |
+| PID + control socket | `${XDG_RUNTIME_DIR:-{tree}/tmp}/sentin8/` | `/run/sentin8/` (`RuntimeDirectory`; the unit is `Type=simple`) |
+| Config / env | `{tree}/.env` | `/etc/sentin8/sentin8.env` |
+| Persistent state | `~/.sentin8/` (`secrets/`, `storage/`, `acme/`, caches, console material) | `/var/lib/sentin8/` (`StateDirectory`) |
+
+`<app>` is the platform, not a service: one captain supervises the whole
+tree (platform plus every vertical), so there is one PID and one socket,
+`~/.sentin8`-rooted runtime state, and per-service log files keyed by the
+service type (`bank8:branch.log`).
+
+| Env var | Dev default (resolved when unset) | Prod default |
+|---|---|---|
+| `SENTIN8_RUN_DIR` | `${XDG_RUNTIME_DIR}/sentin8` else `{tree}/tmp/sentin8` | `/run/sentin8` |
+| `SENTIN8_LOG_DIR` | `{tree}/logs` | `/var/log/sentin8` |
+| `SENTIN8_STATE_DIR` | `$HOME/.sentin8` | `/var/lib/sentin8` |
+| `SENTIN8_SECRETS_DIR` | `{state_dir}/secrets` | `/var/lib/sentin8/secrets` |
+| `SENTIN8_M2M_CREDENTIALS_DIR` | `{secrets}/m2m-credentials` | `/var/lib/sentin8/secrets/m2m-credentials` |
+| `SENTIN8_STORAGE_LOCAL_ROOT` | `{state_dir}/storage` (`storage_dir()`) | `/var/lib/sentin8/storage` |
+
+`SENTIN8_ACME_DATA_DIR` stays an operator-pinned value (`~/.sentin8/acme` in
+the profiles, `/var/lib/sentin8/acme` in the package) and the persisted
+Valkey-outage caches live in `{state_dir}/cache` (`cache_dir()`), since they
+are durable across a restart. The helpers stay env-overridable, so a profile
+(`.env.<profile>`) can pin an explicit path where a deployment differs. The
+existing state under `.run/secrets/`, `.run/storage`, and the profile's path
+lines move to `~/.sentin8/` once; `logs/` and `tmp/` are disposable and
+gitignored.
+
+Makefiles that pinned `$(TREE_ROOT)/.run` stop overriding the directories
+with a tree literal. The pin resolves the same dev layout the helpers derive:
+`SENTIN8_RUN_DIR="$(if $(XDG_RUNTIME_DIR),$(XDG_RUNTIME_DIR)/sentin8,$(TREE_ROOT)/tmp/sentin8)"`,
+`SENTIN8_LOG_DIR="$(TREE_ROOT)/logs"`,
+`SENTIN8_CAPTAIN_SOCK="$(SENTIN8_RUN_DIR)/captain.sock"`, secrets and long-lived
+state under `$(HOME)/.sentin8`. A service Makefile, a group Makefile, and a
+direct `cargo run` therefore resolve the same `run_dir`/`log_dir`/
+`captain_sock`/`state_dir`; every service and every vertical follows the same
+layout through the SDK helpers.
 
 ## 4. Data Model
 

@@ -20,11 +20,11 @@
   groups + RS256 JWT signing - the same protocol logic, suite-visible
   algorithms).
 - The Acme root CA trusted by the suite's Java runtime: import
-  `.run/secrets/acme-ca/root-ca.crt` into the server container
+  `~/.sentin8/secrets/acme-ca/root-ca.crt` into the server container
   truststore, or run `make conformance-ca` to bake it into a derived
   image (recommended).
 - The **suite ingress leaf** (no self-signed warnings): `make infra-tls`
-  mints `.run/secrets/infra-tls/conformance-suite-server.crt/.key`
+  mints `~/.sentin8/secrets/infra-tls/conformance-suite-server.crt/.key`
   (CN `conformance-suite`, SAN `localhost.emobix.co.uk`, signed by the
   platform CA the OS already trusts); `make conformance-up` mounts the
   pair into the suite's nginx (auth DESIGN §9a.2 step 1b). Run

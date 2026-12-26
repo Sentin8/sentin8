@@ -90,6 +90,9 @@ stated once in `DESIGN.md` §1.1 and are not repeated per repository.
 3. Every tenant action is authorized by Shield and audited.
 4. The platform is the single operator surface: start, stop, upgrade,
    enroll - via `sentin8-cli` + `sentin8-captain`.
+5. One active operating profile at a time (local, OIDF staging, OIDF
+   production): switching is a deliberate operator action, refused while a
+   fleet is running, and never changes a running fleet's configuration.
 
 ## 5. Roles & Use Cases
 

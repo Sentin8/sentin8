@@ -31,7 +31,7 @@
 #
 # Bind-mount model (no image build - group DESIGN.md §3.3): the container
 # runs the SAME debug binaries the operator builds. The group's
-# sentin8-*/target/{profile} trees, .run/secrets, the operator .env, the
+# sentin8-*/target/{profile} trees, {state_dir}/secrets, the operator .env, the
 # auth-ui web bundle, and the vertical catalogs are mounted; the binary
 # prefix inside points at the mounted paths, so a host rebuild +
 # upgrade-instance works against appliance keys verbatim.
@@ -82,9 +82,9 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - sentin8core-pgdata:/var/lib/postgresql/data/pgdata
-      - ${TREE_ROOT}/.run/secrets/infra-tls:/tls:ro
-      - ${TREE_ROOT}/.run/secrets/acme-ca:/tls-ca:ro
-      - ${TREE_ROOT}/.run/secrets/infra-tls:/pg-config:ro
+      - ${SENTIN8_STATE_DIR:?SENTIN8_STATE_DIR must be set}/secrets/infra-tls:/tls:ro
+      - ${SENTIN8_STATE_DIR:?SENTIN8_STATE_DIR must be set}/secrets/acme-ca:/tls-ca:ro
+      - ${SENTIN8_STATE_DIR:?SENTIN8_STATE_DIR must be set}/secrets/infra-tls:/pg-config:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U sentin8 -d sentin8"]
       interval: 5s
@@ -117,8 +117,8 @@ services:
       - "127.0.0.1:6379:6379"
     volumes:
       - sentin8core-valkeydata:/data
-      - ${TREE_ROOT}/.run/secrets/infra-tls:/tls:ro
-      - ${TREE_ROOT}/.run/secrets/acme-ca:/tls-ca:ro
+      - ${SENTIN8_STATE_DIR:?SENTIN8_STATE_DIR must be set}/secrets/infra-tls:/tls:ro
+      - ${SENTIN8_STATE_DIR:?SENTIN8_STATE_DIR must be set}/secrets/acme-ca:/tls-ca:ro
     healthcheck:
       test: ["CMD-SHELL", "valkey-cli --tls --cert /tls/valkey-control.crt --key /tls/valkey-control.key --cacert /tls-ca/root-ca.crt ping"]
       interval: 5s
@@ -187,10 +187,13 @@ services:
       SENTIN8_PG_HOST: "sentin8core-postgres"
       VALKEY_URL: "valkeys://sentin8core-valkey:6379/0"
       DATABASE_URL: "postgres://sentin8@sentin8core-postgres:5432/sentin8"
-      # Appliance-OWNED runtime paths (constants in this image - the
-      # operator env cannot name them meaningfully inside):
-      SENTIN8_RUN_DIR: "/var/lib/sentin8/run"
-      SENTIN8_LOG_DIR: "/var/lib/sentin8/run/logs"
+      # Appliance-OWNED runtime/log paths (constants in this image - the
+      # operator env cannot name them meaningfully inside; the FHS layout
+      # of the packaged deployment). PATHCONV-1: logs belong under
+      # /var/log/sentin8, the tmpfs runtime dir under /run/sentin8.
+      SENTIN8_RUN_DIR: "/run/sentin8"
+      SENTIN8_LOG_DIR: "/var/log/sentin8"
+      SENTIN8_STATE_DIR: "/var/lib/sentin8"
       # The host-bind-mounted UDS control socket (the host CLI's peer-cred
       # path; the in-container CLI resolves its own captain the same way).
       SENTIN8_CAPTAIN_SOCK: "/mnt/host-sock/captain.sock"
@@ -285,7 +288,7 @@ services:
       # mount made every captain boot retry "client cert not readable"
       # forever). The pg_ident/appends propagate to the host side through
       # the same directory mount (compose §3.2).
-      - ${TREE_ROOT}/.run/secrets:/mnt/host-secrets
+      - ${SENTIN8_STATE_DIR:?SENTIN8_STATE_DIR must be set}/secrets:/mnt/host-secrets
       # The operator env - sourced by the entrypoint, never written.
       - ${TREE_ROOT}/.env:/etc/sentin8/sentin8.env:ro
       # The auth-ui web bundle the auth service serves.
@@ -304,9 +307,13 @@ services:
       # dash UI is SERVED by sentin8:web from the captain:app_dir keys;
       # the appliance path form lives in the container tree).
       - ${TREE_ROOT}/sentin8/sentin8-dash/build/web:/opt/sentin8/sentin8-dash/build/web:ro
-      # Per-appliance run state (captain.sock, captain.log, service logs)
-      # on a named volume - a disposable dev plane.
-      - sentin8core-run:/var/lib/sentin8/run
+      # Per-appliance run state (captain.sock, captain.pid) on a named
+      # volume - a disposable dev plane.
+      - sentin8core-run:/run/sentin8
+      # Per-appliance logs on a named volume (FHS: /var/log/sentin8).
+      - sentin8core-logs:/var/log/sentin8
+      # Per-appliance state on a named volume (FHS: /var/lib/sentin8).
+      - sentin8core-state:/var/lib/sentin8
       # The appliance's UDS control socket, bind-mounted OUT to the host
       # (the docker.sock pattern): the entrypoint points
       # SENTIN8_CAPTAIN_SOCK at /mnt/host-sock/captain.sock, so the HOST
@@ -314,7 +321,7 @@ services:
       # kernel-proven peer credentials (the §6.1.2 local-operator model)
       # - no device-flow bearer needed for lifecycle ops. The mount is
       # writable: captain creates/unlinks the socket file.
-      - ${TREE_ROOT}/.run/core-sock:/mnt/host-sock
+      - ${SENTIN8_RUN_DIR:?SENTIN8_RUN_DIR must be set}/core-sock:/mnt/host-sock
     healthcheck:
       test: ["CMD-SHELL", "curl -sf --max-time 3 http://127.0.0.1:8000/v1/health >/dev/null || exit 1"]
       interval: 10s
@@ -327,3 +334,5 @@ volumes:
   sentin8core-pgdata:
   sentin8core-valkeydata:
   sentin8core-run:
+  sentin8core-logs:
+  sentin8core-state:

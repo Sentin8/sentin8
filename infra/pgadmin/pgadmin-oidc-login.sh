@@ -11,7 +11,7 @@
 #
 # This script performs Dynamic Client Registration (RFC 7591) against
 # `auth.ops.sys.{SENTIN8_DOMAIN}/oauth/register` and writes TWO files into
-# `{TREE_ROOT}/.run/pgadmin/` (both 0600):
+# `{state_dir}/pgadmin/` (both 0600):
 #
 #   sentin8-oidc-client.json  the registration, tagged with the domain and
 #                             redirect URI it is bound to
@@ -33,7 +33,7 @@
 # WHY DCR AND NOT A COMMITTED SECRET: a client secret is a credential. A repo
 # that ships one ships a secret, and a dev box that pastes one into .env puts
 # it in shell history. DCR mints it per machine, keeps it under the same
-# gitignored `.run/` tree as the other material, and lets a fresh clone work
+# gitignored state home (~/.sentin8) as the other material, and lets a fresh clone work
 # with zero setup.
 #
 # Usage (called by `make infra-pgadmin`; not run by hand normally):
@@ -77,8 +77,9 @@ AUTH_BASE="https://auth.ops.sys.${DOMAIN}"
 say() { printf '[pgadmin-oidc] %s\n' "$*"; }
 
 # The generated config is runtime state, never tracked. It carries the
-# client secret, so it lives beside the other `.run` material.
-OUT_DIR="${SENTIN8_REPO_ROOT:-$TREE_ROOT}/.run/pgadmin"
+# client secret, so it lives beside the other state material.
+STATE_HOME="${SENTIN8_STATE_DIR:-$HOME/.sentin8}"
+OUT_DIR="$STATE_HOME/pgadmin"
 OUT_FILE="$OUT_DIR/config_system.py"
 
 # ── Reuse an existing registration unless it is provably still valid ──────
@@ -271,11 +272,11 @@ else
   say "WARNING: could not read certifi's bundle - the CA file will carry only the platform CA"
   : > "$CA_BUNDLE"
 fi
-cat "$TREE_ROOT/.run/secrets/acme-ca/root-ca.crt" >> "$CA_BUNDLE"
+cat "$STATE_HOME/secrets/acme-ca/root-ca.crt" >> "$CA_BUNDLE"
 # The intermediate is what signs the leaves; several verifiers cannot build
 # leaf -> intermediate -> root from a root-only anchor.
-if [[ -f "$TREE_ROOT/.run/secrets/infra-tls/../acme-ca/intermediate-ca.crt" ]]; then
-  cat "$TREE_ROOT/.run/secrets/infra-tls/../acme-ca/intermediate-ca.crt" >> "$CA_BUNDLE"
+if [[ -f "$STATE_HOME/secrets/acme-ca/intermediate-ca.crt" ]]; then
+  cat "$STATE_HOME/secrets/acme-ca/intermediate-ca.crt" >> "$CA_BUNDLE"
 fi
 chmod 644 "$CA_BUNDLE"
 say "CA bundle: ${CA_BUNDLE} ($(grep -c 'BEGIN CERTIFICATE' "$CA_BUNDLE") certs)"

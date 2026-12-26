@@ -34,9 +34,10 @@ set +a
 # need a source-time value (the acme dir remap). The sourced operator .env
 # names HOST paths for every contract var; the re-assert below reclaims the
 # APPLIANCE-OWNED ones (operator env has no say on them in-container).
-mkdir -p "${SENTIN8_RUN_DIR:-/var/lib/sentin8/run}/logs"
-export SENTIN8_RUN_DIR=/var/lib/sentin8/run
-export SENTIN8_LOG_DIR=/var/lib/sentin8/run/logs
+mkdir -p /run/sentin8 /var/log/sentin8 /var/lib/sentin8
+export SENTIN8_RUN_DIR=/run/sentin8
+export SENTIN8_LOG_DIR=/var/log/sentin8
+export SENTIN8_STATE_DIR=/var/lib/sentin8
 export SENTIN8_CAPTAIN_SOCK=/mnt/host-sock/captain.sock
 # The operator env's HOST paths need the appliance remap where the same
 # tree is mounted (fill-when-unset: an operator-set value wins).

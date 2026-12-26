@@ -61,12 +61,16 @@ RELEASE ?=
 # applies to; the expansion itself is cwd-based.
 stamp_env = SENTIN8_BUILD_PROFILE=$(if $(RELEASE),release,debug) SENTIN8_GIT_SHA=$$(git rev-parse --short HEAD 2>/dev/null)
 
-# Absolute tree run dir (RS §4.5.1-2): run_dir() defaults to cwd-relative
-# ".run", so the CLI must not resolve the control socket/logs per cwd.
-# One tree-root .run for every invocation. (TREE_ROOT differs per repo —
-# here the group dir IS inside the tree, so ../ = the tree root.)
-RUNDIR := $(abspath ..)/.run
-RUNDIR_ENV := SENTIN8_RUN_DIR=$(RUNDIR) SENTIN8_LOG_DIR=$(RUNDIR)/logs SENTIN8_CAPTAIN_SOCK=$(RUNDIR)/captain.sock
+# Absolute runtime dir (RS §4.5.1-2, PATHCONV-1): one runtime dir for every
+# invocation so the CLI and captain resolve the SAME control socket.
+# ${XDG_RUNTIME_DIR}/sentin8 when the session provides it, else
+# {tree}/tmp/sentin8; logs go to the gitignored {tree}/logs; persistent state
+# lives in ~/.sentin8. (TREE_ROOT differs per repo — here the group dir IS
+# inside the tree, so ../ = the tree root.)
+TREE_ABS := $(abspath ..)
+RUNDIR := $(if $(XDG_RUNTIME_DIR),$(XDG_RUNTIME_DIR)/sentin8,$(TREE_ABS)/tmp/sentin8)
+LOGDIR := $(TREE_ABS)/logs
+RUNDIR_ENV := SENTIN8_RUN_DIR=$(RUNDIR) SENTIN8_LOG_DIR=$(LOGDIR) SENTIN8_CAPTAIN_SOCK=$(RUNDIR)/captain.sock SENTIN8_STATE_DIR=$(HOME)/.sentin8
 
 # Compose input: the group folder carries NO `.env`, so `docker compose`
 # would otherwise load ZERO variables and any required interpolation
@@ -186,12 +190,12 @@ build-one:
 	cd sentin8-$(SERVICE) && $(call stamp_env,sentin8-$(SERVICE)) $(CARGO) build $(RELEASE) $(if $(CARGO_FEATURES_$(SERVICE)),--features $(CARGO_FEATURES_$(SERVICE)))
 
 # clean — every child repo's own clean (cargo/flutter target/ + their
-# local .run .run/logs .tmp), including start-adjacent repos (cli,
+# local logs tmp), including start-adjacent repos (cli,
 # captain, flutter apps, e2e, packaging) and the non-repo dirs that
-# only carry artifacts. Tree-level .run/.tmp (RUNDIR above) are the
+# only carry artifacts. Tree-level logs/tmp (RUNDIR above) are the
 # WHOLE TREE's fleet state — the ROOT `make clean` owns their teardown;
 # this group's clean leaves them alone.
-clean: ## Clean every child repo (target/, build artifacts, local .run/.tmp)
+clean: ## Clean every child repo (target/, build artifacts, local logs/tmp)
 	@for d in $$(ls -d sentin8-*/ 2>/dev/null); do \
 		[ -f "$$d/Makefile" ] || continue; \
 		echo "==> clean: $$d"; \
@@ -283,7 +287,7 @@ ingress-port: ## Dev host: allow the ingress low ports (sudo sysctl + persistent
 	echo "→ active floor: $$(cat /proc/sys/net/ipv4/ip_unprivileged_port_start)"
 
 infra-up: ## Dev infra plane: compose up (postgres + valkey; fresh volumes = fresh initdb)
-	@if [ ! -f ../.run/secrets/infra-tls/postgres-server.crt ]; then \
+	@if [ ! -f $(HOME)/.sentin8/secrets/infra-tls/postgres-server.crt ]; then \
 		echo 'infra-tls material missing - running make infra-tls first'; \
 		$(MAKE) --no-print-directory infra-tls; \
 	else \
@@ -500,7 +504,10 @@ CORE_COMPOSE := -f docker-compose.core.yml -p sentin8core
 # Derived from the operator .env's SENTIN8_ACME_DATA_DIR (parent dir);
 # overridable on the command line.
 SENTIN8_ACME_HOME ?= $(patsubst %/,%,$(dir $(shell grep -h '^SENTIN8_ACME_DATA_DIR=' ../.env 2>/dev/null | cut -d= -f2 | tr -d '\r')))
-CORE_ENV := TREE_ROOT=$(abspath ..) TREE_ROOT_ACME=$(SENTIN8_ACME_HOME)
+# The state / runtime dirs the appliance compose binds (PATHCONV-1):
+# secrets under ~/.sentin8, the control socket at {run_dir}/core-sock.
+SENTIN8_STATE_HOME ?= $(HOME)/.sentin8
+CORE_ENV := TREE_ROOT=$(abspath ..) TREE_ROOT_ACME=$(SENTIN8_ACME_HOME) SENTIN8_STATE_DIR=$(SENTIN8_STATE_HOME) SENTIN8_RUN_DIR=$(RUNDIR)
 
 core-up: ## Bring the core appliance up (builds RELEASE binaries first; waits for health)
 	@test -f ../.env || { echo 'No ../.env - copy ../.env.example first.'; exit 1; }
@@ -718,17 +725,17 @@ conformance-up: start-conformance ## Start the OIDF conformance suite stack (mon
 	# Bake the platform root CA into the suite server image's JVM truststore
 	# (copied into the build context by this target; the derived image
 	# imports it with keytool - a bind mount alone does not reach the JVM).
-	cp -f ../.run/secrets/acme-ca/root-ca.crt sentin8-auth-oidf/conformance/root-ca.crt
+	cp -f $(HOME)/.sentin8/secrets/acme-ca/root-ca.crt sentin8-auth-oidf/conformance/root-ca.crt
 	# (auth DESIGN §9a.2 step 1b): the suite's nginx serves a
 	# platform-CA leaf (CN conformance-suite, SAN localhost.emobix.co.uk)
 	# instead of the image's self-signed cert - minted by `make infra-tls`,
 	# mounted read-only by the compose nginx service over the image paths.
 	# A missing pair means `make infra-tls` has not run - fail with the hint
 	# rather than starting an untrusted ingress.
-	test -f ../.run/secrets/infra-tls/conformance-suite-server.crt || { \
+	test -f $(HOME)/.sentin8/secrets/infra-tls/conformance-suite-server.crt || { \
 		echo 'conformance suite leaf missing - run: make infra-tls'; exit 1; }
-	cp -f ../.run/secrets/infra-tls/conformance-suite-server.crt sentin8-auth-oidf/conformance/suite-localhost-emobix.crt
-	cp -f ../.run/secrets/infra-tls/conformance-suite-server.key sentin8-auth-oidf/conformance/suite-localhost-emobix.key
+	cp -f $(HOME)/.sentin8/secrets/infra-tls/conformance-suite-server.crt sentin8-auth-oidf/conformance/suite-localhost-emobix.crt
+	cp -f $(HOME)/.sentin8/secrets/infra-tls/conformance-suite-server.key sentin8-auth-oidf/conformance/suite-localhost-emobix.key
 	# CERTPLANE-1: when the fleet relays to a public CA, the tenant auth
 	# hosts carry THAT chain, and the suite's JVM will not accept it from
 	# the platform root alone. Harvest the issuer acme actually stored and
