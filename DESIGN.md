@@ -889,21 +889,21 @@ warning on timeout - never a boot hang (D6).
 - The SDK plane contains no service binary and no registration file
   .
 - The group folder is a plain directory - never a git repo or workspace.
-- **One domain per fleet (PXYSUFFIX-1).** The proxy serves exactly the
+- **One domain per fleet.** The proxy serves exactly the
   configured `SENTIN8_DOMAIN` root: the tenant-shape path rejects a
   hostname outside it (or the built-in local forms) before any suffix
   split, matching acme (which signs only the configured root) and
   `sentin8-tls` (whose resolver is suffix-exact).
-- **A certificate is issued only for a name the fleet owns (SNIGATE-1).**
+- **A certificate is issued only for a name the fleet owns.**
   The on-demand SNI resolver never fetches for an undeclared hostname, and
   acme's local order path refuses a name outside the configured root that
   the owner API does not resolve and that is not a built-in local form
   (acme DESIGN §4.1). The proxy refuses an unmapped SNI before
   terminating TLS, so no edge handshake reaches the resolver either.
-- **A cached leaf serves only the exposure class it was minted for
-  (CERTENV-2).** A platform-CA leaf answers a hostname only while its
-  declared exposure is `internal`; an unmanaged browser does not trust the
-  platform root. The exposure rides the `Mapping` the resolver already
+- **A cached leaf serves only the exposure class it was minted for.**
+  A platform-CA leaf answers a hostname only while its declared exposure is
+  `internal`; an unmanaged browser does not trust the platform root. The
+  exposure rides the `Mapping` the resolver already
   fetches from Sys (`GET /v1/resolve/hostname`), which reads the same
   `tls:exposure` map acme does. **No leaf is deleted on an exposure flip**:
   the ineligible class stays on disk for a flip back, and the on-demand
