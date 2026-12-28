@@ -768,7 +768,12 @@ Implementation notes:
   new service linking an older published SDK tag cannot present these headers.
 - A new platform service repo must carry the tree-root SDK `[patch]` section
   (see any sibling's `Cargo.toml`), otherwise it links the published tag and
-  cannot present the §3.2 enrollment claim.
+  cannot present the §3.2 enrollment claim. The §3.7 consequence is the same
+  binary gap: the published-tag acceptor cannot parse the PROXY v2 preamble,
+  so the proxy's L4 splice to that service dies with a TLS decode error and
+  the service is unreachable through the ingress even though it reports
+  `Active`. `sentin8-command`, `sentin8-infer` and `sentin8-sms` had no
+  `[patch]` section and were exactly this case; all three now carry it.
 - The proxy `domain_resolver` unit tests require `SENTIN8_DOMAIN` to be
   unset in the test process (they use a fixture domain); this is pre-existing
   and unrelated to §3.13.
