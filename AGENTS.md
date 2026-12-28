@@ -118,7 +118,7 @@ per group).
    Rejected design: `{vertical}_tls_ingress` minimal routing role +
    `BANK8_TLS_DATABASE_URL` - a vertical process holding ANY platform-DB
    connection (any role) is a violation. Consequence: `sentin8-tls` must be
-   DATABASE-FREE (TLS-RLS-4): the embedded HostContextResolver resolves via
+   DATABASE-FREE: the embedded HostContextResolver resolves via
    the Sys owner API `GET /v1/resolve/hostname` (M2M scope
    `sentin8:sys:instances:read`, per-service `-tls` workload) + TTL cache -
    uniform for platform AND vertical services. No `{service}_service`-role
@@ -138,7 +138,7 @@ vertical process a platform-DB DSN.
    open with bounded backoff - never inside a handler. New edges must be
    justified in the service `DESIGN.md` (naming the plane and the
    guarantee: "what breaks without it, and what its fallback is") and
-   appear in the dependency ledger (CPT-3) before code. If a handler
+   appear in the dependency ledger before code. If a handler
    would need to call another service synchronously to answer, that is
    a design defect: move the data to the caller's plane (event refresh,
    owner-API seed) first.
@@ -279,7 +279,7 @@ platform's version carriers - and they are NOT yours to change:
    `1.0.0` platform wave was owner-directed end to end.
 3. Bumps propagate in lockstep: an owner-approved major/minor change rides
    the whole platform's version carriers in the same change (manifests,
-   pins, tags, lockfile re-resolutions - REL-1's cascade shape). Patch
+   pins, tags, lockfile re-resolutions - its cascade shape). Patch
    moves stay surgical: change the one version field that needs it, leave
    the carriers alone.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # gen-extra-hosts.sh - emit the suite container's extra_hosts lines
-# (auth DESIGN 9a.2 item 2c, RIGMODE-1).
+# (auth DESIGN 9a.2 item 2c).
 #
 # The suite container resolves the platform's auth hostnames with a
 # docker-provided answer pinned to the host: the public wildcard dev
@@ -33,7 +33,7 @@ DOMAIN=""
 for MODE_FILE in "$ROOT/conformance/domain.env" "$HERE/domain.env"; do
   if [ -n "$DOMAIN" ]; then break; fi
   if [ -f "$MODE_FILE" ]; then
-    # `|| true`: RIGMODE-3 requires the mode file to omit SENTIN8_DOMAIN, so
+    # `|| true`: requires the mode file to omit SENTIN8_DOMAIN, so
     # "no match" is the EXPECTED answer and must fall through to the tree
     # .env - not abort (this script runs without -e so it currently survives,
     # but the same line in conformance-seed.sh exits the script silently).

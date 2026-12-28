@@ -61,7 +61,7 @@ RELEASE ?=
 # applies to; the expansion itself is cwd-based.
 stamp_env = SENTIN8_BUILD_PROFILE=$(if $(RELEASE),release,debug) SENTIN8_GIT_SHA=$$(git rev-parse --short HEAD 2>/dev/null)
 
-# Absolute runtime dir (RS §4.5.1-2, PATHCONV-1): one runtime dir for every
+# Absolute runtime dir (RS §4.5.1-2): one runtime dir for every
 # invocation so the CLI and captain resolve the SAME control socket.
 # ${XDG_RUNTIME_DIR}/sentin8 when the session provides it, else
 # {tree}/tmp/sentin8; logs go to the gitignored {tree}/logs; persistent state
@@ -92,7 +92,7 @@ BINARY_DIR = $(if $(RELEASE),release,debug)
 # spawned captain resolves prefix entries relative to ITS cwd; relative
 # entries never resolve (RS §4.5.1-1).
 #
-# (BINPATH-1) There is no binary search path. Enrollment resolves every
+# There is no binary search path. Enrollment resolves every
 # service's absolute binary path and records it under
 # `captain:binary:{service_type}`; the captain reads that key at spawn.
 # The vertical-name scans this line used to carry are gone with it.
@@ -206,7 +206,7 @@ clean: ## Clean every child repo (target/, build artifacts, local logs/tmp)
 # Profile-agnostic: the default profile runs target/debug binaries,
 # RELEASE=--release (or `make start-release`) runs target/release. Captain
 # spawns each instance from its enrollment-recorded binary path
-# (`captain:binary:{service_type}`, BINPATH-1); never mix profiles in a
+# (`captain:binary:{service_type}`); never mix profiles in a
 # running fleet - stop first, then start the other profile. Vertical
 # catalogs ride SENTIN8_CAPTAIN_CATALOG_PATHS from the root .env.
 
@@ -225,7 +225,7 @@ clean: ## Clean every child repo (target/, build artifacts, local logs/tmp)
 # the Makefile never sets it.
 PLATFORM_SERVICES := sentin8:captain,sentin8:acme,sentin8:auth,sentin8:sys,sentin8:bus,sentin8:proxy,sentin8:db,sentin8:storage,sentin8:post,sentin8:push,sentin8:sms,sentin8:stat,sentin8:secrets,sentin8:sign,sentin8:func,sentin8:cron,sentin8:flow,sentin8:ai,sentin8:infer,sentin8:command,sentin8:app,sentin8:bff,sentin8:web
 
-# Ingress bind precondition (PORTBIND-1, packaging DESIGN §4.1). The proxy
+# Ingress bind precondition (packaging DESIGN §4.1). The proxy
 # binds :443 (and the ACME :80 listener when SENTIN8_PROXY_HTTP_PORT is
 # set) as the unprivileged user running this shell. Linux refuses ports
 # below `net.ipv4.ip_unprivileged_port_start` with EACCES; the kernel
@@ -369,7 +369,7 @@ infra-reset-pgadmin: ## Dev infra: wipe pgAdmin state so servers.json is re-read
 	docker volume rm -f sentin8_sentin8-pgadmin 2>/dev/null || true
 	@echo "pgAdmin state wiped - the next 'make infra-pgadmin' re-reads infra/pgadmin/servers.json."
 
-# CERTPLANE-1: publish :80 for ACME HTTP-01 without sudo. A src/dev host
+# publish:80 for ACME HTTP-01 without sudo. A src/dev host
 # refuses unprivileged binds below 443 (ip_unprivileged_port_start=443)
 # unless the operator lowers the floor with sudo; the Docker daemon runs as
 # root, so a published :80 works regardless. The proxy listens on the
@@ -404,7 +404,7 @@ infra-down: ## Dev infra plane: compose down (volumes KEPT; infra stays warm)
 	$(COMPOSE) --profile pgadmin stop postgres valkey pgadmin \
 		&& $(COMPOSE) --profile pgadmin rm -f postgres valkey pgadmin
 
-start: ## Start the PLATFORM fleet (core scope, STARTSCOPE-1; RELEASE=--release for release)
+start: ## Start the PLATFORM fleet (core scope, RELEASE=--release for release)
 	@test -f ../.env || { echo 'No ../.env — copy ../.env.example first.'; exit 1; }
 	@$(call ingress_port_check)
 	@if docker inspect sentin8core-machine >/dev/null 2>&1 && \
@@ -425,7 +425,7 @@ start: ## Start the PLATFORM fleet (core scope, STARTSCOPE-1; RELEASE=--release 
 		echo "→ captain up — starting the platform core via API (idempotent)"; \
 		$(call stamp_env,sentin8-cli) $(CARGO) run $(RELEASE) --quiet --bin sentin8-cli -- captain start $(PLATFORM_SERVICES); \
 	else \
-		echo "→ captain down — booting the platform core (STARTSCOPE-1 scope pin)"; \
+		echo "→ captain down — booting the platform core (scope pin)"; \
 		$(call stamp_env,sentin8-cli) $(CARGO) run $(RELEASE) --quiet --bin sentin8-cli -- captain start $(PLATFORM_SERVICES); \
 	fi
 
@@ -468,7 +468,7 @@ ca-tls: ## Ensure the CA root + intermediate per PQ mode (default: active; MODES
 		--ensure-ca \
 		$(if $(MODES),--modes=$(MODES))
 
-# CATRUST-1 (acme DESIGN §4.0b): publish the platform CA into the system
+# (acme DESIGN §4.0b): publish the platform CA into the system
 # trust store. Installs ALL THREE families' root + intermediate so a
 # posture flip needs no re-install; every anchor filename carries its
 # family, because the classical/hybrid/exclusive CAs are unrelated
@@ -504,7 +504,7 @@ CORE_COMPOSE := -f docker-compose.core.yml -p sentin8core
 # Derived from the operator .env's SENTIN8_ACME_DATA_DIR (parent dir);
 # overridable on the command line.
 SENTIN8_ACME_HOME ?= $(patsubst %/,%,$(dir $(shell grep -h '^SENTIN8_ACME_DATA_DIR=' ../.env 2>/dev/null | cut -d= -f2 | tr -d '\r')))
-# The state / runtime dirs the appliance compose binds (PATHCONV-1):
+# The state / runtime dirs the appliance compose binds 
 # secrets under ~/.sentin8, the control socket at {run_dir}/core-sock.
 SENTIN8_STATE_HOME ?= $(HOME)/.sentin8
 CORE_ENV := TREE_ROOT=$(abspath ..) TREE_ROOT_ACME=$(SENTIN8_ACME_HOME) SENTIN8_STATE_DIR=$(SENTIN8_STATE_HOME) SENTIN8_RUN_DIR=$(RUNDIR)
@@ -587,7 +587,7 @@ fleet-up: ## Multi-machine dev: infra + base fleet (docker backend ready)
 	cd sentin8-cli && $(call stamp_env,sentin8-cli) $(CARGO) run $(RELEASE) --quiet --bin sentin8-cli -- captain start
 
 # enroll (RS §6): every platform repo carrying a service-registration.json
-# fragment, DERIVED not listed (the SIGNENROLL-1/2 lesson: the enroll list
+# fragment, DERIVED not listed (the enroll-list lesson:
 # kept going stale on every new repo - derivation cannot). The same
 # derivation provision-on-boot performs on cold start, so `make enroll`
 # and the boot converge IDENTICAL fragment sets. The pass is idempotent;
@@ -629,7 +629,7 @@ test-openapi: ## Run every platform drift-guard test (OAPEC §4.8 — the nightl
 # plans except the two design exclusions (Front-Channel Logout,
 # Implicit/Hybrid OP). Runbook: sentin8-auth-oidf/conformance/README.md.
 
-# ---- Conformance rig issuance mode (RIGMODE-3) ----
+# ---- Conformance rig issuance mode ----
 # The rig does NOT select a domain. `SENTIN8_DOMAIN` comes from the tree
 # .env like every other variable - there is exactly one way to run against
 # a different domain: set it in .env and reset the fleet (the CA, the
@@ -657,7 +657,7 @@ CONFORMANCE_FAMILY_SLUGS := cert cert-fcl cert-imp cert-hyb cert-fp cert-sm cert
 
 conformance-acme-internal: ## Rig mode: platform CA for everything (no upstream, fully offline)
 	@mkdir -p $(dir $(CONFORMANCE_MODE_FILE))
-	@printf '# Generated by make conformance-acme-internal (RIGMODE-3, TLS-EXPOSURE-1)\nSENTIN8_ACME_FORCE_INTERNAL=true\nSENTIN8_ACME_UPSTREAM_DIRECTORY_URL=\n' > $(CONFORMANCE_MODE_FILE)
+	@printf '# Generated by make conformance-acme-internal\nSENTIN8_ACME_FORCE_INTERNAL=true\nSENTIN8_ACME_UPSTREAM_DIRECTORY_URL=\n' > $(CONFORMANCE_MODE_FILE)
 	@echo "rig issuer: internal only (platform CA, no upstream)"
 	@echo "  domain comes from ../.env (SENTIN8_DOMAIN)"
 	@echo "  next: make start-conformance && make conformance-up"
@@ -667,7 +667,7 @@ conformance-acme-upstream: ## Rig mode: upstream CA for declared externals (CONF
 		echo 'CONFORMANCE_ACME_UPSTREAM_URL is required - use the LE STAGING directory:'; \
 		echo '  https://acme-staging-v02.api.letsencrypt.org/directory'; exit 1; fi
 	@mkdir -p $(dir $(CONFORMANCE_MODE_FILE))
-	@printf '# Generated by make conformance-acme-upstream (RIGMODE-3, TLS-EXPOSURE-1)\nSENTIN8_ACME_FORCE_INTERNAL=false\nSENTIN8_ACME_UPSTREAM_DIRECTORY_URL=%s\nSENTIN8_ACME_UPSTREAM_CONTACT=%s\n' \
+	@printf '# Generated by make conformance-acme-upstream\nSENTIN8_ACME_FORCE_INTERNAL=false\nSENTIN8_ACME_UPSTREAM_DIRECTORY_URL=%s\nSENTIN8_ACME_UPSTREAM_CONTACT=%s\n' \
 		"$(CONFORMANCE_ACME_UPSTREAM_URL)" \
 		"$(if $(CONFORMANCE_ACME_UPSTREAM_CONTACT),$(CONFORMANCE_ACME_UPSTREAM_CONTACT),a@m.n)" > $(CONFORMANCE_MODE_FILE)
 	@echo "rig issuer: upstream CA for enrolled externals, platform CA otherwise"
@@ -736,7 +736,7 @@ conformance-up: start-conformance ## Start the OIDF conformance suite stack (mon
 		echo 'conformance suite leaf missing - run: make infra-tls'; exit 1; }
 	cp -f $(HOME)/.sentin8/secrets/infra-tls/conformance-suite-server.crt sentin8-auth-oidf/conformance/suite-localhost-emobix.crt
 	cp -f $(HOME)/.sentin8/secrets/infra-tls/conformance-suite-server.key sentin8-auth-oidf/conformance/suite-localhost-emobix.key
-	# CERTPLANE-1: when the fleet relays to a public CA, the tenant auth
+	# when the fleet relays to a public CA, the tenant auth
 	# hosts carry THAT chain, and the suite's JVM will not accept it from
 	# the platform root alone. Harvest the issuer acme actually stored and
 	# let server.Dockerfile import it as a second anchor. A platform-CA-only
@@ -746,7 +746,7 @@ conformance-up: start-conformance ## Start the OIDF conformance suite stack (mon
 		-o sentin8-auth-oidf/conformance/staging-ca.crt \
 		|| { echo '  (no upstream leaf yet - importing the platform root only)' >&2; \
 		     : > sentin8-auth-oidf/conformance/staging-ca.crt; }
-	# RIGMODE-1 (auth DESIGN 9a.2 item 2c): regenerate the family
+	# (auth DESIGN 9a.2 item 2c): regenerate the family
 	# extra_hosts from SENTIN8_DOMAIN (the tree .env), then hand compose the
 	# per-family host vars (interpolated; the env-file defaults keep an
 	# un-regenerated tree working).
@@ -769,7 +769,7 @@ heads: ## Per-repo HEADs
 		printf "%-22s %s\n" "$$d" "$$(git -C $$d log --oneline -1 2>/dev/null | head -c 60)"; \
 	done
 
-conformance-seed-all: ## Provision EVERY family env (profile-per-env, OC-20 - one env + alias per family)
+conformance-seed-all: ## Provision EVERY family env (profile-per-env, - one env + alias per family)
 	bash sentin8-auth-oidf/conformance/conformance-seed-all.sh
 
 conformance-all: ## Run the WHOLE battery (each family against its own env; seed first: conformance-seed-all)

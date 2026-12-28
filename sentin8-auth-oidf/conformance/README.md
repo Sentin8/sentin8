@@ -31,7 +31,7 @@
   `make infra-tls` once before the first `conformance-up` if the
   material is missing.
 
-## 1b. Rig issuance mode (RIGMODE-3)
+## 1b. Rig issuance mode
 
 The rig does **not** select a domain. `SENTIN8_DOMAIN` comes from the
 tree `.env` like every other variable, because a different domain means a
@@ -145,7 +145,7 @@ DESIGN §9a.10). Export each run's logs (JSON + log-detail.html) into
 ### 4b. The VCI family seats (battery table extract)
 
 The battery's VCI families run the FULL catalog cell matrix per
-certification catalog (OIDF-VCIMDOC-1, auth DESIGN §9a.19x):
+certification catalog (auth DESIGN §9a.19x):
 
 | Family (family key) | Plan | Cells |
 |---|---|---|

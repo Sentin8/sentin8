@@ -64,7 +64,7 @@ TREE_ROOT="$(cd "$ROOT/.." && pwd)"
 # The mode file: the GROUP root's conformance/domain.env (where the make
 # targets write), then an in-repo copy, then the tree-root .env.
 # NOTE the `|| true`: under `set -e`, a `grep -m1` with NO match fails the
-# whole script - and RIGMODE-3 REQUIRES the mode file to omit SENTIN8_DOMAIN
+# whole script - and REQUIRES the mode file to omit SENTIN8_DOMAIN
 # (the rig selects the issuer, never the domain; `make start-conformance`
 # refuses a mode file that carries one). So the very condition this loop is
 # written to support killed the script silently, before the tree-.env
@@ -278,10 +278,10 @@ case "$PROFILE" in
     # FAPI2-SP 5.3.2.1-6: a sender-constraining credential is required -
     # WHICH one (DPoP vs mTLS) is the suite's per-cell sender_constrain
     # axis, NOT an env-wide posture. The env does NOT blanket-demand DPoP;
-    # the dpop cells register sender_constrain=dpop clients (OC-38, the
+    # the dpop cells register sender_constrain=dpop clients (the
     # per-registration gate) and the mtls cells register sender_constrain=mtls.
     # require_pkce=true: FAPI2-SP mandates PKCE unconditionally on the
-    # authorization request (OC-38 - the REAL column, not require_par's
+    # authorization request (the REAL column, not require_par's
     # mirror).
     FLAGS='"require_par":true,"require_jarm":true,"require_dpop":false,"require_pkce":true,"require_iss":true,"require_mtls":false,"require_http_signatures":false,"require_jwt_introspection":false';;
   fapi_2_message_signing)
@@ -289,10 +289,10 @@ case "$PROFILE" in
     # (JAR signed_non_repudiation) - the happy flow's token POST is PLAIN;
     # no RFC 9421 HTTP-message-signature or introspection posture.
     # The sender-constraining credential is per-cell (see the fapi_2 note);
-    # require_pkce=true (FAPI2 mandates PKCE, OC-38).
+    # require_pkce=true (FAPI2 mandates PKCE).
     FLAGS='"require_par":true,"require_jarm":true,"require_dpop":false,"require_pkce":true,"require_iss":true,"require_mtls":false,"require_http_signatures":false,"require_jwt_introspection":false';;
   fapi_1_advanced)
-    # OC-38: require_pkce=false - FAPI1-ADV Part 2 5.2.2-18 requires
+    # require_pkce=false - FAPI1-ADV Part 2 5.2.2-18 requires
     # PKCE only on the PAR transport (the NOTE explicitly declines to
     # require it elsewhere for backwards compatibility); the by-value
     # request-object cells carry no challenge and MUST NOT 400. The
@@ -1114,7 +1114,7 @@ fi
 # Registered via DCR so the exact registration surface under test is the
 # one the suite exercises. Each client gets the suite callback.
 #
-# CRITICAL (OIDF-SCOPE-1 follow-up, live 2026-10-21): the DCR endpoint
+# CRITICAL (follow-up, live 2026-10-21): the DCR endpoint
 # resolves its tenant from the TLS-injected env header of the host it is
 # CALLED on - the CLI `call` passthrough targets auth.ops.sys (SYSTEM env)
 # and its --env query param does NOT re-target DCR. The clients MUST live
@@ -1342,7 +1342,7 @@ CIBA2_PUB="$(echo "$CIBA2_KEYS" | python3 -c "import json,sys; print(json.dumps(
 CIBA2_PRIV="$(echo "$CIBA2_KEYS" | python3 -c "import json,sys; print(json.dumps(json.load(sys.stdin)['private']))")"
 CIBA2_JSON="$(dcr "cert-ciba-2" "\"grant_types\":[\"urn:openid:params:grant-type:ciba\",\"refresh_token\"],\"token_endpoint_auth_method\":\"private_key_jwt\",\"jwks\":$CIBA2_PUB,\"backchannel_client_notification_endpoint\":\"$CIBA_PING_URL\"")"
 
-# ── 3b2. CIBA MTLS client-auth clients (OIDF-ALL-1: the FAPI-CIBA OP
+# ── 3b2. CIBA MTLS client-auth clients (the FAPI-CIBA OP
 # Poll/Ping w/ MTLS catalog cells) - self_signed_tls_client_auth (RFC
 # 8705 2.4, DESIGN 9a.12): the seed mints a SELF-SIGNED EC P-256 client
 # cert, registers the sha-256 thumbprint via DCR (with the client's
@@ -1500,7 +1500,7 @@ if [[ "$PROFILE" == fapi_* ]]; then
   # The mtls cell's client auth is the CERTIFICATE (self_signed, DESIGN
   # 9a.12) - registered separately below; the jwks loop covers the
   # private_key_jwt cells: BOTH sender-constrain cells (dpop + the
-  # mtls-sender-constrained private_key cell, OIDF-ALL-1 - the FAPI2
+  # mtls-sender-constrained private_key cell, - the FAPI2
   # mtls+dpop cross cells + the FAPI1 pk/mtls client-auth cells read
   # the SAME per-cell jwks clients).
   for cell in dpop mtls-pk; do
@@ -1531,7 +1531,7 @@ PYGEN
       fi
       PRIVJWKS="$(echo "$KEYJSON" | python3 -c "import json,sys; print(json.dumps(json.load(sys.stdin)['private']))")"
       PUBJWKS="$(echo "$KEYJSON" | python3 -c "import json,sys; print(json.dumps(json.load(sys.stdin)['public']))")"
-      # FAPI2-SP 5.3.2.1-6 (per-cell, OC-38): the dpop cell's clients
+      # FAPI2-SP 5.3.2.1-6 (per-cell): the dpop cell's clients
       # register sender_constrain=dpop (with dpop_bound as the DPoPRS-2
       # registration view) - the sender-constraining credential for this
       # cell is DPoP, and the per-registration gate demands a live proof
@@ -1706,7 +1706,7 @@ PYMTLS
       # The mtls/dpop CROSS cell (DPoPRS-2, auth DESIGN 9a.22): a
       # DEDICATED self_signed_tls_client_auth client whose tokens are
       # DPoP-constrained (sender_constrain=dpop + the dpop_bound view,
-      # OC-38) - the suite's ensure-holder-of-key-required negative
+      #) - the suite's ensure-holder-of-key-required negative
       # keeps this cert, drops the DPoP proof, and reads the 4xx; the
       # plain mtls cell (sender_constrain=mtls - the cert IS the
       # constraint) keeps its happy path. Same cert material (the cert
@@ -1831,7 +1831,7 @@ CONFORMANCE_ORG_ID=$ORG_ID
 CONFORMANCE_ENV_ID=$ENV_ID
 EOF
 chmod 600 "$CERT_USER_ENV"
-# The WALCERT-1 wallet campaign's env block: the holder SUT identity,
+# The wallet campaign's env block: the holder SUT identity,
 # appended when the holder answers its health probe (the campaign runs
 # only with a live holder; a re-seed keeps the block - the heredoc above
 # REWRITES the file, so the block must follow every write, not live as a

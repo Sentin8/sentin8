@@ -56,7 +56,7 @@ services:
   postgres:
     # Same image + TLS-only command as the base infra (§3.1) - the TRIXIE
     # base (Debian 13) carries OpenSSL 3.5.x: ML-DSA/SLH-DSA verification
-    # and X25519MLKEM768 key exchange (the PQ data-plane posture, PQCA-2;
+    # and X25519MLKEM768 key exchange (the PQ data-plane posture,
     # the bookworm-based pg18 tag ships OpenSSL 3.0 which cannot parse PQ
     # signatures at all).
     image: pgvector/pgvector:pg18-trixie
@@ -189,7 +189,7 @@ services:
       DATABASE_URL: "postgres://sentin8@sentin8core-postgres:5432/sentin8"
       # Appliance-OWNED runtime/log paths (constants in this image - the
       # operator env cannot name them meaningfully inside; the FHS layout
-      # of the packaged deployment). PATHCONV-1: logs belong under
+      # of the packaged deployment).: logs belong under
       # /var/log/sentin8, the tmpfs runtime dir under /run/sentin8.
       SENTIN8_RUN_DIR: "/run/sentin8"
       SENTIN8_LOG_DIR: "/var/log/sentin8"

@@ -139,7 +139,7 @@ SLH-DSA certificate chains and negotiate the X25519MLKEM768 TLS group
 TLS-verification requirement, not a preference: the bookworm-based
 `pgvector:pg18` tag ships OpenSSL 3.0, which cannot parse PQ signatures
 at all. The infra TLS MATERIAL mints through the ACTIVE mode's family
-(PQCLIENT-2): the sqlx transport is native-tls (system OpenSSL 3.5.x),
+ the sqlx transport is native-tls (system OpenSSL 3.5.x),
 which parses and presents ML-DSA-65 client keys and verifies ML-DSA
 chains - a client on the shared stack can do PQ TLS to the data plane.
 
@@ -206,7 +206,7 @@ sequenceDiagram
   → else the derived URL; the four Valkey env lines retire from the
   operator `.env` (captain propagates the host/port vars instead).
 
-### 3.2 PostgreSQL certificate identity (PGMTLS-1)
+### 3.2 PostgreSQL certificate identity
 
 The PostgreSQL plane runs on the SAME certificate-identity model as
 Valkey §3.1 - the Acme-issued workload certificate authenticates the
@@ -269,7 +269,7 @@ sequenceDiagram
 - **SQLX transport (native-tls)**: every workspace `Cargo.toml` enables
   sqlx's `tls-native-tls` feature - the PG transport runs on the system
   OpenSSL (3.5.x on both the dev host and the appliance runtime), not
-  on rustls. Rationale (PQCLIENT-2): sqlx 0.8's rustls features hardcode
+  on rustls. Rationale sqlx 0.8's rustls features hardcode
   their crypto provider (`ring` or `aws-lc-rs`) with NO public injection
   API - ring cannot parse ML-DSA-65 client keys or verify ML-DSA chains,
   so a rustls-based sqlx transport structurally cannot serve the
@@ -283,7 +283,7 @@ sequenceDiagram
   stack + PKCS#8 PEM key - the exact format the m2m mint loop writes).
   Every OTHER TLS surface in the fleet (sentin8-tls service plane,
   reqwest outbound HTTPS, valkey-glide) keeps the platform's own
-  PQ provider (PQCLIENT-1's `install_platform_provider`).
+  PQ provider (its `install_platform_provider`).
   sqlx 0.8 compiles NO TLS support without a TLS feature; DSNs may gain
   `sslmode=verify-full`.
 - **DSN derivation **: under certificate identity a
@@ -360,7 +360,7 @@ sequenceDiagram
   the binary prefix's repos and enroll whichever carry
   `service-registration.json` - a new platform repo joins both the
   enroll surface and the boot provisioning by existing, no inventory to
-  forget (the SIGNENROLL-1/2 list-staleness class is structurally gone).
+  forget (the list-staleness class is structurally gone).
 - The compose healthcheck stays `pg_isready` (no auth performed).
 - `sentin8-cli infra` status line connects via the factory as the
   `postgres-ops` identity (read-only summary).
@@ -389,7 +389,7 @@ re-handshake on reconnect; `pg_hba.conf`/`pg_ident.conf` changes arm on
 the next SIGHUP (every CLI write reloads), so rotation never needs a
 server restart.
 
-#### 3.2.5 pgAdmin console (dev operator surface - PGAUTH-1)
+#### 3.2.5 pgAdmin console (dev operator surface)
 
 pgAdmin 4 is an optional **convenience plane** in front of the SAME
 local PostgreSQL instance. It is never a data plane: it holds no
@@ -567,7 +567,7 @@ worth its own story: `jwks.rs::active_signing_alg()` returns `RS256` when
 `signing_alg='MLDSA65'` and the published JWKS is ML-DSA only. On this
 `classical` fleet the profile overrides the mode-derived default.
 
-##### Resolution (open - PGAUTH-2)
+##### Resolution (open)
 
 **A dedicated console environment does NOT work - identity is env-scoped.**
 The earlier scoping proposed a console env with a relaxed profile. That is
@@ -584,7 +584,7 @@ invalid on three measured facts:
    provisioned AGAIN into the console env, fragmenting the identity that
    "a user is a user" is built on.
 
-The token-family half of the earlier reasoning is also obsolete. AUTHSEED-1
+The token-family half of the earlier reasoning is also obsolete. 
 made the empty `signing_alg` inherit the deployment mode, so on a
 `classical` fleet the id_token is already RS256 and authlib verifies it.
 A relaxed POSTURE no longer implies a PQ token.
@@ -681,7 +681,7 @@ implicitly.
   installed-package shape: the entrypoint (root) links each mounted
   release binary into `/usr/bin/sentin8-{service}` before dropping to
   uid 1000, and the appliance captain execs `/usr/bin/sentin8-captain`;
-  binary paths are enrollment-recorded (BINPATH-1: the appliance's enroll
+  binary paths are enrollment-recorded (the appliance's enroll
   resolves each service against its mounted repo dir and the captain
   reads `captain:binary:{service_type}`; web apps ride the same-recorded
   `sentin8-web` with `--web-root`). The machine identity is
@@ -764,7 +764,7 @@ implicitly.
   bootstrap converge rides `make enroll` on the next `core-up`, the
   bootstrap-if-needed gate owns it).
 
-### 3.4 Operator environment profiles (ENVPROF-1)
+### 3.4 Operator environment profiles
 
 The tree-root `.env` is the single configuration input: every group and
 service Makefile sources it, `docker compose` receives it through
@@ -795,14 +795,14 @@ make env-use ENV=oidf.prod
 `env-use` refuses while a fleet is running (captain PID alive in
 `{run_dir}/captain.pid`, or the core appliance container up): a running fleet
 keeps the env it booted with, and a domain change is a fleet reset, not
-an override (RIGMODE-3). A domain switch stays the operator flow:
+an override. A domain switch stays the operator flow:
 `make stop`, `dev-destroy.sh`, `make enroll`, `make start`.
 
 Profile files carry secrets (`SENTIN8_AUTH_MASTER_KEY` and friends) and
 stay operator-local: `.gitignore` excludes `/.env.*` except
 `/.env.example`.
 
-### 3.5 Runtime, log, and state paths (PATHCONV-1)
+### 3.5 Runtime, log, and state paths
 
 `.run/` was a catch-all runtime directory, gitignored but non-standard. It
 becomes a conventional local-development layout, mirroring the Debian

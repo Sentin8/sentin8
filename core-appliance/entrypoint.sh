@@ -97,7 +97,7 @@ for svc in acme ai app auth bff bus captain cli cron db flow func infer post pro
         echo "[appliance] WARN: missing release binary $bin - build the platform group first (make core-up)." >&2
     fi
 done
-# (BINPATH-1) No binary search path is exported. The appliance's enroll
+# No binary search path is exported. The appliance's enroll
 # pass resolves each service against its mounted repo dir
 # (/opt/sentin8/sentin8-*/target/release) and records the absolute path
 # under captain:binary:{service_type}; the captain reads that key.
