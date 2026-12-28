@@ -89,7 +89,7 @@ fi
 # target is the mounted path, never a copied file).
 PREFIX=/usr/bin
 for svc in acme ai app auth bff bus captain cli cron db flow func infer post proxy sms \
-           secrets sign stat storage sys web; do
+           keys secrets sign stat storage sys web; do
     bin="/opt/sentin8/sentin8-${svc}/target/release/sentin8-${svc}"
     if [ -x "$bin" ]; then
         ln -sf "$bin" "$PREFIX/sentin8-${svc}"

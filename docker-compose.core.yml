@@ -239,6 +239,7 @@ services:
       SENTIN8_PROXY_POLICY_DATABASE_URL: "postgres://sentin8_proxy_service@sentin8core-postgres:5432/sentin8"
       SENTIN8_SECRETS_DATABASE_URL: "postgres://sentin8_secrets_service@sentin8core-postgres:5432/sentin8"
       SENTIN8_SECRETS_POLICY_DATABASE_URL: "postgres://sentin8_secrets_service@sentin8core-postgres:5432/sentin8"
+      SENTIN8_KEYS_DATABASE_URL: "postgres://sentin8_keys_service@sentin8core-postgres:5432/sentin8"
       SENTIN8_SIGN_DATABASE_URL: "postgres://sentin8_sign_service@sentin8core-postgres:5432/sentin8"
       SENTIN8_SIGN_POLICY_DATABASE_URL: "postgres://sentin8_sign_service@sentin8core-postgres:5432/sentin8"
       SENTIN8_STAT_DATABASE_URL: "postgres://sentin8_stat_service@sentin8core-postgres:5432/sentin8"
@@ -275,6 +276,7 @@ services:
       - ${TREE_ROOT}/sentin8/sentin8-post/target:/opt/sentin8/sentin8-post/target:ro
       - ${TREE_ROOT}/sentin8/sentin8-proxy/target:/opt/sentin8/sentin8-proxy/target:ro
       - ${TREE_ROOT}/sentin8/sentin8-secrets/target:/opt/sentin8/sentin8-secrets/target:ro
+      - ${TREE_ROOT}/sentin8/sentin8-keys/target:/opt/sentin8/sentin8-keys/target:ro
       - ${TREE_ROOT}/sentin8/sentin8-sign/target:/opt/sentin8/sentin8-sign/target:ro
       - ${TREE_ROOT}/sentin8/sentin8-stat/target:/opt/sentin8/sentin8-stat/target:ro
       - ${TREE_ROOT}/sentin8/sentin8-storage/target:/opt/sentin8/sentin8-storage/target:ro

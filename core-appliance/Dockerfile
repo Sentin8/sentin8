@@ -36,7 +36,7 @@ RUN for repo in sentin8-acme sentin8-auth sentin8-bff sentin8-bus \
                  sentin8-captain sentin8-cron sentin8-db sentin8-flow \
                  sentin8-func sentin8-infer sentin8-post sentin8-proxy \
                  sentin8-sms \
-                 sentin8-secrets sentin8-sign sentin8-stat sentin8-storage \
+                 sentin8-keys sentin8-secrets sentin8-sign sentin8-stat sentin8-storage \
                  sentin8-sys sentin8-web sentin8-cli; do \
         mkdir -p "/opt/sentin8/$repo/target/release"; \
     done \

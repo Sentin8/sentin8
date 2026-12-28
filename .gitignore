@@ -10,6 +10,8 @@
 /.run/
 /.tmp/
 /sentin8/
+# Scratch logs written at the group root (always under /tmp instead)
+/.tmp-*.log
 
 # Editor / OS noise
 .DS_Store

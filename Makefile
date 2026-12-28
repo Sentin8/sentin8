@@ -17,7 +17,7 @@
 SHELL := /bin/bash
 CARGO ?= cargo
 
-SERVICES := auth acme proxy bus db storage post push stat secrets sign func cron flow ai infer command sys app bff web sms
+SERVICES := auth acme proxy bus db storage post push stat secrets keys sign func cron flow ai infer command sys app bff web sms
 
 # Cargo profile flag: empty = dev/debug (default), --release = release.
 # Set it on the command line (RELEASE=--release make start) or use the
@@ -223,7 +223,7 @@ clean: ## Clean every child repo (target/, build artifacts, local logs/tmp)
 # the start-services list (captain up) or the sentin8-boot allow-list
 # (captain down). The CLI owns the cold-boot `SENTIN8_SERVICES` export —
 # the Makefile never sets it.
-PLATFORM_SERVICES := sentin8:captain,sentin8:acme,sentin8:auth,sentin8:sys,sentin8:bus,sentin8:proxy,sentin8:db,sentin8:storage,sentin8:post,sentin8:push,sentin8:sms,sentin8:stat,sentin8:secrets,sentin8:sign,sentin8:func,sentin8:cron,sentin8:flow,sentin8:ai,sentin8:infer,sentin8:command,sentin8:app,sentin8:bff,sentin8:web
+PLATFORM_SERVICES := sentin8:captain,sentin8:acme,sentin8:auth,sentin8:sys,sentin8:bus,sentin8:proxy,sentin8:db,sentin8:storage,sentin8:post,sentin8:push,sentin8:sms,sentin8:stat,sentin8:secrets,sentin8:keys,sentin8:sign,sentin8:func,sentin8:cron,sentin8:flow,sentin8:ai,sentin8:infer,sentin8:command,sentin8:app,sentin8:bff,sentin8:web
 
 # Ingress bind precondition (packaging DESIGN §4.1). The proxy
 # binds :443 (and the ACME :80 listener when SENTIN8_PROXY_HTTP_PORT is
@@ -460,7 +460,7 @@ infra-tls: ## Materialize the infra TLS material (Valkey + PostgreSQL server lea
 	./sentin8-acme/target/$(if $(filter --release,$(RELEASE)),release,debug)/sentin8-acme \
 		--ensure-infra-tls \
 		$(if $(INFRA_SANS),--infra-sans=$(INFRA_SANS)) \
-                --mint-workloads=sentin8:acme,sentin8:ai,sentin8:app,sentin8:auth,sentin8:bff,sentin8:bus,sentin8:cron,sentin8:db,sentin8:flow,sentin8:func,sentin8:post,sentin8:push,sentin8:proxy,sentin8:secrets,sentin8:sms,sentin8:sign,sentin8:stat,sentin8:storage,sentin8:sys,sentin8:web,wallet8:holder
+                --mint-workloads=sentin8:acme,sentin8:ai,sentin8:app,sentin8:auth,sentin8:bff,sentin8:bus,sentin8:cron,sentin8:db,sentin8:flow,sentin8:func,sentin8:keys,sentin8:post,sentin8:push,sentin8:proxy,sentin8:secrets,sentin8:sms,sentin8:sign,sentin8:stat,sentin8:storage,sentin8:sys,sentin8:web,wallet8:holder
 MODES ?=
 ca-tls: ## Ensure the CA root + intermediate per PQ mode (default: active; MODES=a,b,c for specific)
 	@set -a; . ../.env; set +a; \
@@ -605,7 +605,7 @@ enroll: ## Enroll every platform service fragment (derived; bootstraps first whe
 		$(ENROLL_PATHS)
 
 test: ## Run the SDK + starters test suites
-test: lint-fleet-lists
+test: lint-fleet-lists lint-security-definer
 	@set -a; . ../.env; set +a; export SQLX_OFFLINE=true; \
 	cd sentin8-sdk && $(call stamp_env,sentin8-sdk) $(CARGO) test --workspace
 	@set -a; . ../.env; set +a; export SQLX_OFFLINE=true; \
@@ -615,6 +615,9 @@ test: lint-fleet-lists
 
 lint-fleet-lists: ## Guard: Makefile build/start lists and the captain catalog must agree
 	@python3 sentin8-cli/scripts/check-fleet-lists.py
+
+lint-security-definer: ## Guard: every SECURITY DEFINER function pins its search_path
+	@python3 scripts/check-security-definer.py
 
 test-openapi: ## Run every platform drift-guard test (OAPEC §4.8 — the nightly's router↔spec sweep)
 	@set -a; . ../.env; set +a; export SQLX_OFFLINE=true; \
@@ -689,6 +692,7 @@ start-conformance: ## Start the platform fleet in the rig posture (classical TLS
 	export SENTIN8_TLS_CIPHER_PROFILE=fapi; \
 	export SENTIN8_MTLS_CLIENT_AUTH=self_signed; \
 	export SENTIN8_TLS_CLIENT_AUTH=self_signed; \
+	export SENTIN8_EGRESS_ALLOW_CIDRS="$${SENTIN8_EGRESS_ALLOW_CIDRS:-127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}"; \
 	export SENTIN8_PG_POOL_MAX=$${SENTIN8_PG_POOL_MAX:-8}; \
 	set -a; . ../.env; set +a; \
 	test -f $(CONFORMANCE_MODE_FILE) && { \

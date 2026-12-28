@@ -112,7 +112,7 @@ any service; tiers are health-gated (D6: each tier waits for `Active`,
 bounded by `SENTIN8_CAPTAIN_TIER_GATE_TIMEOUT`, default 60s).
 
 ```
-tier 1  acme            tier 4  db storage post cron stat secrets func flow ai infer command
+tier 1  acme            tier 4  db storage post cron stat secrets keys func flow ai infer command
 tier 2  auth, proxy     tier 5  sys, app
 tier 3  bus             tier 6  bff, web
 ```

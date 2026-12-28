@@ -30,6 +30,7 @@
 | Self-hosted SMS | `sentin8-sms` | SMS delivery over the operator's own GSM modems (USB serial or TCP AT bridge) with durable queue, retries, delivery reports, and inbound receipt |
 | Analytics/telemetry | `sentin8-stat` | Product and ops metrics |
 | Secrets | `sentin8-secrets` | Credential storage by reference |
+| Signing keys | `sentin8-keys` | Protocol signing-key boundary: ML-DSA-65 signatures over exact canonical bytes, sealed key custody, immediate revocation |
 | E-signature | `sentin8-sign` | Signature ceremonies (AdES/QES) for every product |
 | Scheduling, workflows, functions | `sentin8-cron`, `sentin8-flow`, `sentin8-func` | Automation without bespoke infra |
 | Orchestration | `sentin8-sys`, `sentin8-app` | Orgs, environments, app store |
