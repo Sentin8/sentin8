@@ -909,6 +909,16 @@ warning on timeout - never a boot hang (D6).
   the ineligible class stays on disk for a flip back, and the on-demand
   path mints the other class into its own directory (acme DESIGN §4.1b,
   sdk tls README §6.5).
+- **Registration is restart-free.** A vertical enrolled while the fleet
+  runs must be resolvable, routable and mintable with no service
+  restarted: `vertical enroll` merges the catalog into the live captain
+  and the platform's per-service caches re-derive from it
+  (`SENTIN8_TLS_PLATFORM_LABELS` is live catalog state, stamped on every
+  spawn - captain DESIGN §2.0), while any label a cache does not carry
+  falls through to the owner API (`GET /v1/resolve/hostname`) instead of
+  being fabricated (sdk DESIGN "tls → platform-plane resolver"). A cache
+  that misses is a cost; a cache that answers for what it does not know
+  is a defect (sentin8 backlog TLSLABEL-1).
 
 ## 8. Testing Strategy
 
