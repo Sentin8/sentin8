@@ -812,7 +812,13 @@ The §3.15 scan also lists, in `sentin8-auth/sql/init.sql`:
 (`webhooks.rs:445`), so this is defence-in-depth. Target state: `ENABLE` and
 `FORCE` RLS on the two tables with the platform-context or env policies the
 rest of the schema uses; `FORCE` on `role_nesting`; drop
-`auth.m2m_dcr_credentials` and its grant (greenfield - no migration).
+`auth.m2m_dcr_credentials` and its grant (greenfield - no migration). The
+drop is an unconditional `DROP TABLE IF EXISTS ... CASCADE` at the retired
+table's former position in `sql/init.sql`, mirroring the
+`auth.enterprise_connections` precedent, so a re-applied init on an
+already-provisioned database removes the table and every grant; the
+migration content hash re-applies the file after a rebuild
+(`sentin8-auth/src/registration.rs` embeds `sql/init.sql` at compile time).
 
 Two platform tables keep `USING (true)` deliberately and are recorded for
 completeness: `infer.models` (platform-scoped registry, DESIGN §3) and
