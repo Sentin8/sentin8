@@ -1032,6 +1032,31 @@ Target state: cross-env access requires a role or group in the target env
 `has_org_env_access` / `authorize_org`), or a platform admin. The scope
 alone never crosses an env boundary.
 
+**Implemented (`SECH-28`).** The shared predicate is
+`AuthContext::authorize_target_env(target_env)` in `sentin8-sdk`
+(`identity/auth-client`): a target env is authorized when it is the token's
+own env, the caller is a platform admin, the caller is an enrolled
+certificate workload (a machine identity acting for a tenant), or the
+token is **delegated** (minted for the target env by the Delegation
+Gateway after its `may_act` env-access check). A plain user token from env
+A can never reach env B; to act in another env the caller presents a
+delegated token whose `env_id` is that env. Every service that accepts
+`target_env_id` (or a `x-sentin8-target-env-id` header/body `env_id`)
+replaces its scope-only or missing cross-env check with the helper:
+
+| Family | Services | Rule today |
+|---|---|---|
+| Query `target_env_id` | `ai`, `cron`, `flow`, `func`, `post`, `stat`, `storage`, `secrets`, `keys`, `sign`, `sms`, `infer` | helper after the scope gate; own env / platform admin / cert workload / delegated only |
+| Header `x-sentin8-target-env-id` / body `env_id` | `post`, `push`, `secrets`, `keys`, `sms` | header/body selector honored only for a cert workload; otherwise the token env |
+
+The CLI's `call` path switches to a delegated token for a tenant `--env`
+(`cli-delegator` workload, the same identity `signin` already uses) so
+`--env` cross-env admin calls keep working under the new rule; the
+platform-env default keeps the user token. A tenant admin who has no role
+in the target env is now refused on every one of these surfaces instead of
+reaching it on scope presence alone. `db` and `app` already probe
+membership and stay as they are.
+
 #### 3.23.5 Sys cross-tenant lookups admit every env admin (F29, High)
 
 `sentin8-sys` `get_env_auth_domain`, `get_app_custom_domain`,
@@ -1101,6 +1126,18 @@ Target state: the consent page authenticates from the same-site
 `__session` cookie (the auth-ui is served from the auth host) and the
 accounts endpoint authenticates from the cookie/bearer and requires the
 CSRF header, never a `session_token` query parameter.
+
+**Implemented (`SECH-34`).** `GET /v1/auth/consent/accounts` and the
+consent proxy (`/v1/auth/consent/ui|approve|deny`) authenticate from the
+`__session` cookie or a Bearer session token (`extract_session_token`), not
+a query parameter; the approve/deny mutations also require `check_csrf`.
+`POST /oauth/authorize/continue` resolves the session from the cookie or
+Bearer and falls back to the body `session_token` only for a caller that
+sends neither (the conformance rig sends `Authorization: Bearer`). The
+auth-ui consent page drops `session_token` from its URL, and its three
+calls (consent UI/accounts, authorize continue) ride the cookie plus the
+`X-Sentin8-CSRF` header armed at sign-in / `GET /v1/session`. No consent
+or authorize-continue request carries the session credential in a URL.
 
 ---
 
