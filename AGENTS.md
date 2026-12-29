@@ -92,6 +92,7 @@ group docs are `{group}/README.md` + `DESIGN.md` + `BUSINESS.md`.
 | `health8/` | design-stage | - | - | - | none (docs only) | none | `health8/AGENTS.md` |
 | `hotel8/` | vertical | `Hotel8` | `1.0.0` | `hotel8-sdk` `hotel8-v1.0.2` | `catalog.json` | none yet | `hotel8/AGENTS.md` |
 | `openfin8/` | vertical | `OpenFin8` | none (by intent) | links `bank8-sdk` (no own facade yet) | `catalog.json`, `site-openfin8.json` | `openfin8-e2e` (Canada journey) | `openfin8/AGENTS.md` |
+| `real8/` | vertical | `Real-8` | `1.0.0` | `real8-sdk` `real8-v1.0.0` | `catalog.json` | none yet | `real8/AGENTS.md` |
 | `serv8/` | extension | `serv-8` | `1.0.0` | `serv8-sdk` `serv8-sdk-v1.3.0` | `vertical-registry.json` (`kind: extension`), `catalog.json`, `registry.md` | `serv8-e2e` (`guard` no-backdoor gate) | `serv8/AGENTS.md` |
 | `trade8/` | vertical | `Trade8-dev` | `1.0.0` | `trade8-sdk` `trade8-v1.0.2` | `catalog.json` | none yet | `trade8/AGENTS.md` |
 | `wallet8/` | vertical | `Wallet8-dev` | `1.0.0` | `wallet8-sdk` `wallet8-v1.0.3` (+ `wallet8-flutter`) | `catalog.json` | `wallet8-e2e` | `wallet8/AGENTS.md` |
