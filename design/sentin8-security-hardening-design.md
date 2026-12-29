@@ -69,6 +69,16 @@ items were closed together with the rest (§3.22.1).
 | F22 | `smtp_relay` delivers to a tenant-supplied `gateway_url` through the unguarded HTTP client | Medium | Confirmed (code read) | `sentin8-post` | §3.14 |
 | F23 | The egress guard does not inspect a literal-IP host, so a tenant-configured target such as `https://127.0.0.1:9999/...` connects without ever reaching the interior-address check | High | Confirmed (live dispatch reached connect against loopback; hyper-util skips the resolver for literal IPs). Fixed: `validate_target` refuses forbidden literal hosts; verified live a loopback gateway is refused. | `sentin8-sdk`, `sentin8-post` | §3.22.7 |
 | F24 | Sys `GET /v1/org/{org_id}/memberships` reads Auth tables unqualified under a search path that excludes `auth` (500 `relation "users" does not exist`); the membership-removal deletes are silently discarded | Medium | Confirmed (live 500; zero `auth` grants for the sys role). Fixed: auth owner endpoints; sys routes through them; verified live 200. | `sentin8-sys` | §3.22.8 |
+| F25 | Tenant org/env roles inherit the platform-admin marker and operator-only servic escopes through role nesting: `sentin8:sys:admin`, `sentin8:sys:policy:*`, `sentin8:captain:admin`, `sentin8:proxy:admin`, `sentin8:cli:admin`, `sentin8:delegate` are nested under `sentin8:org:owner`, `sentin8:org:admin` and `sentin8:env:admin` | Critical | Confirmed (live DB closure: a pure tenant org owner resolves 55 roles whose permissions include the marker; 28 owners-group members and 30 env admins affected; 42 tenant envs carry a `sentin8:sys:admin` role) | `sentin8-sys`, `sentin8-auth` | §3.23.1 |
+| F26 | Any holder of `sentin8:auth:admin:write` on a tenant env can create a role with arbitrary permissions (including the marker) and self-assign it | Critical | Confirmed (code: `create_role` / `update_role` / `provision_role` validate only the name; `fetch_role_scopes` expands any role's permissions into the JWT and userinfo) | `sentin8-auth` | §3.23.2 |
+| F27 | Sys `delete_org` has no org-membership authorization, and `revoke_invitation` has no org check: every tenant org owner holds `sentin8:sys:org:admin` / `sentin8:sys:memberships:admin` through provisioning | High | Confirmed (code: every sibling handler calls `authorize_org`; these two do not) | `sentin8-sys` | §3.23.3 |
+| F28 | Cross-env authorization keys on scope presence (`is_org_admin()` / `is_env_admin()`) although scopes are global strings, not env-bound: an env admin of env A is admitted to any `target_env_id` | High | Confirmed (code: `sentin8-func/src/tenancy.rs`, `sentin8-storage/src/admin_ui.rs`) | `sentin8-func`, `sentin8-storage` | §3.23.4 |
+| F29 | Sys cross-tenant lookup endpoints (`auth-domain`, `app-custom-domain`, `app-instance/scopes`, `app-instance/auth-mode`, `resolve/hostname`) accept any holder of `sentin8:sys:instances:read`, which env provisioning grants to every env admin, and return any env's metadata | High | Confirmed (code + scope grant in `provision_env_realm_tx`) | `sentin8-sys` | §3.23.5 |
+| F30 | Auth's admin pre-filter treats `sentin8:dash:admin`, `sentin8:sys:org:admin`, `sentin8:sys:env:admin` as platform-admin equivalent, and `create_user` allows a cross-env `env_id` on `is_platform_admin()` | Medium | Confirmed (code: `sentin8or_auth.rs`, `admin.rs`) | `sentin8-auth` | §3.23.6 |
+| F31 | Func proxy-back executes a caller-supplied `callback_config` URL (and bearer) through an unguarded HTTP client with no target check | Medium | Confirmed (code: `runtime.rs` host-function dispatch and client construction; any `sentin8:func:execute` holder) | `sentin8-func` | §3.23.7 |
+| F32 | Push provider adapter builds `https://{host}/3/device` from the tenant-configured `host` with an unguarded client | Medium | Confirmed (code: `delivery_relay.rs` provider config read, `adapters.rs` client construction) | `sentin8-push` | §3.23.8 |
+| F33 | BFF `clear_sentin8_auth_cookie` still emits `SameSite=None` while the cookie it clears is `SameSite=Lax` | Low | Confirmed (code: `sentin8-bff/src/session.rs`) | `sentin8-bff` | §3.23.9 |
+| F34 | The Auth consent flow carries the session credential (`session_token`, which is also the CSRF credential) in the consent page URL query and in the consent-accounts API query | Low | Confirmed (code: `oauth.rs` consent redirect, `sentin8-auth-ui` consent page and API client, `handlers.rs` `ConsentAccountsQuery`) | `sentin8-auth`, `sentin8-auth-ui` | §3.23.10 |
 
 ---
 
@@ -922,6 +932,175 @@ and a target-env-less GET). No unqualified `auth` relationship reference
 remains in sys, and a removal failure surfaces. Verified live:
 `GET /v1/org/{id}/memberships` returns 200 with the org member and the
 removal route answers 204.
+
+### 3.23 Third re-audit findings (F25 - F34)
+
+A third pass re-verified F1 - F24 and the §3.22 fixes and re-read the
+platform's authorization and role-hierarchy code against the live database.
+It found a critical privilege-escalation cluster (F25 - F30), two
+unguarded tenant-supplied egress sites (F31, F32), and two defense-in-depth
+gaps (F33, F34). Every finding is recorded here; the stories are in §6.
+
+#### 3.23.1 Tenant roles inherit platform operator scopes (F25, Critical)
+
+`provision_org_access_tx` (`sentin8-sys/src/handlers.rs`) and
+`provision_env_realm_tx` nest `platform_admin_roles()` and every row of
+`sys.vertical_admin_scopes` under the tenant roles `sentin8:org:owner`,
+`sentin8:org:admin` and `sentin8:env:admin`. The runtime registry contains
+the platform services' admin roles, including the `sentin8:sys:admin` role
+whose permissions are the `sentin8:sys:admin` marker scope plus
+`sentin8:sys:policy:read` / `sentin8:sys:policy:write`, and the
+operator-only fleet roles `sentin8:captain:admin`, `sentin8:proxy:admin`,
+`sentin8:keys:admin`, `sentin8:cli:admin` and `sentin8:delegate`.
+
+Verified in the live database: the recursive role closure of a pure tenant
+org owner (no platform group, no direct platform role) resolves 55 roles
+whose permissions include `sentin8:sys:admin`; all 28 owners-group members
+and all 30 tenant `sentin8:env:admins` members are affected; 42 tenant envs
+carry their own `sentin8:sys:admin` role with the marker permissions.
+
+16. A tenant role never carries the platform-admin marker scope or an
+    operator-only service admin scope; those are nested only under the
+    platform operator chain in the SYSTEM env (F25, F26).
+17. A role's permission set is validated at write time; a non-platform-admin
+    cannot attach the marker or an operator-only scope to a role (F26).
+18. A mutating or deleting handler on an org-owned record performs the
+    org-membership check, never the scope check alone (F27).
+19. A scope grants access only inside the caller's own env; crossing an env
+    boundary requires membership in the target env or platform-admin status
+    (F28).
+20. A cross-tenant metadata lookup is an M2M-only surface (F29).
+21. A tenant-supplied target is validated before any outbound request,
+    including func proxy-back targets and push provider hosts (F31, F32).
+22. A credential is never placed in a URL query string (F34).
+Because `is_platform_admin()` is `has_scope("sentin8:sys:admin")` in every
+service, the marker is the platform-admin bypass: `sentin8-sys`
+`authorize_org` returns `Ok` for any org, `sentin8-auth` skips the
+org-membership check, the Shield admin surfaces of `db`, `stat`, `post`
+and `app` admit the caller, and the JWT `scope` claim (merged from
+`fetch_role_scopes`) plus the live userinfo scope set both carry it.
+
+Target state: operator-only roles and scopes are nested only under the
+platform operator chain (`sentin8:org:sys:admin` -> `sentin8:sys:admin`)
+in `SYSTEM_ENV_ID`. A tenant role in any realm never carries the marker
+scope or an operator-only service admin scope. Auth enforces the boundary
+when a role is written or nested, and sys's tenant provisioning never
+offers an operator-only role.
+
+#### 3.23.2 Role permissions are unvalidated (F26, Critical)
+
+`sentin8-auth` `create_role`, `update_role` and `provision_role` validate
+only the role name; `permissions` are stored verbatim. A caller holding
+`sentin8:auth:admin:write` for a tenant env (every tenant org owner does
+through provisioning) can create a role with `sentin8:sys:admin` and
+assign it to themselves, after which `fetch_role_scopes` expands it into
+the JWT and userinfo and `is_platform_admin()` is true everywhere.
+
+Target state: a non-platform-admin cannot create, update or assign a role
+carrying the marker or an operator-only scope; those scopes are written
+only inside the platform-operator chain in `SYSTEM_ENV_ID` by a platform
+admin.
+
+#### 3.23.3 Sys org deletion and invitation revocation lack the org check (F27, High)
+
+`sentin8-sys` `delete_org` calls `require_policy` and then deletes by id;
+every sibling lifecycle handler (`archive_org`, `update_org`, `create_env`,
+`delete_env`, `archive_env`) additionally calls `authorize_org`.
+`revoke_invitation` takes only an invitation id (no org) and updates under
+the SYSTEM context without an org-membership check. Through provisioning,
+every tenant org owner holds `sentin8:sys:org:admin` and
+`sentin8:sys:memberships:admin`, so any org owner can delete another org or
+revoke another org's invitation.
+
+Target state: `delete_org` calls `authorize_org(&a, id, ...)` like its
+siblings; `revoke_invitation` resolves the invitation's org under the
+SYSTEM context and calls `authorize_org`.
+
+#### 3.23.4 Cross-env authorization is scope-only (F28, High)
+
+`sentin8-func/src/tenancy.rs` `resolve_env` and
+`sentin8-storage/src/admin_ui.rs` `resolve_env_id` admit a caller to any
+`target_env_id` when the token carries `sentin8:sys:env:admin`,
+`sentin8:sys:org:admin` or `sentin8:sys:admin`. Scopes are global strings,
+not env-bound: an env admin of env A is therefore admitted to env B, after
+which the handler sets the tenant context to the target env and reads or
+writes its rows. `provision_env_realm_tx` grants `sentin8:sys:env:admin`
+to every env admin.
+
+Target state: cross-env access requires a role or group in the target env
+(resolved through the auth owner API, the same predicate as
+`has_org_env_access` / `authorize_org`), or a platform admin. The scope
+alone never crosses an env boundary.
+
+#### 3.23.5 Sys cross-tenant lookups admit every env admin (F29, High)
+
+`sentin8-sys` `get_env_auth_domain`, `get_app_custom_domain`,
+`get_instance_scopes`, `get_instance_auth_mode` and `resolve_hostname`
+require only `sentin8:sys:instances:read`, which
+`provision_env_realm_tx` grants to every env admin (and the BFF's M2M
+workload carries). Each accepts an arbitrary `env_id` or hostname and
+returns that env's auth domain, custom domain, OAuth scopes or hostname
+mapping with no caller-env check and no M2M-only gate.
+
+Target state: these are M2M-only surfaces (the BFF delegator and the
+TLS resolver workload), as `get_tenant_snapshot` already is: a user token
+is refused, and a platform admin caller is admitted.
+
+#### 3.23.6 Auth admin pre-filter treats tenant admin scopes as platform admin (F30, Medium)
+
+`sentin8or_auth.rs` computes its admin pre-filter as
+`sentin8:dash:admin || sentin8:sys:admin || sentin8:sys:org:admin ||
+sentin8:sys:env:admin`, and `admin.rs` `create_user` permits a cross-env
+`env_id` when `is_platform_admin()` is true. With F25 fixed the membership
+check remains the only cross-org wall; the pre-filter should accept only
+`sentin8:auth:admin:read` / `write` and the platform marker.
+
+Target state: only `sentin8:sys:admin` is treated as the platform-admin
+bypass; `sentin8:sys:org:admin` and `sentin8:sys:env:admin` remain
+object-scoped grants decided by the membership check, never a bypass.
+
+#### 3.23.7 Func proxy-back target is unchecked (F31, Medium)
+
+`sentin8-func/src/runtime.rs` builds its proxy-back client with a plain
+`reqwest::Client::builder()` and executes the URL resolved from the
+execute request's `callback_config` (`base_url` + path, or
+`HostFunctionTarget::Explicit { url }`) with the supplied bearer. Any
+holder of `sentin8:func:execute` (granted to tenant env admins by
+provisioning) can make func POST to any URL, including loopback and
+interior addresses.
+
+Target state: the proxy-back target is validated with `validate_target`
+and rides the egress-guarded client; an explicit target must resolve to
+an owner the platform admits, not an arbitrary URL.
+
+#### 3.23.8 Push provider host is unchecked (F32, Medium)
+
+`sentin8-push/src/delivery_relay.rs` reads the tenant provider config's
+`host` and `sentin8-push/src/adapters.rs` builds
+`https://{host}/3/device` and posts through an unguarded client.
+
+Target state: the APNs host is validated (an allow list of Apple push
+hosts, or the egress guard with the operator allow list) and the adapter
+uses the egress-guarded client, matching §3.14.
+
+#### 3.23.9 BFF cookie-clear attribute mismatch (F33, Low)
+
+`sentin8-bff/src/session.rs` `clear_sentin8_auth_cookie` emits
+`SameSite=None` while the `__session` cookie it clears is `SameSite=Lax`.
+The clear cookie should mirror the cookie it replaces.
+
+#### 3.23.10 Consent flow puts the session credential in a URL (F34, Low)
+
+`sentin8-auth/src/oauth.rs` builds the consent page redirect with
+`session_token` in the query string, the auth-ui consent page reads it
+from the query, and `GET /v1/auth/consent/accounts` takes it as a query
+parameter. The session token is the bearer credential and the CSRF
+credential, so query placement leaks it to logs, history and referrers.
+
+Target state: the consent page authenticates from the same-site
+`__session` cookie (the auth-ui is served from the auth host) and the
+accounts endpoint authenticates from the cookie/bearer and requires the
+CSRF header, never a `session_token` query parameter.
 
 ---
 
