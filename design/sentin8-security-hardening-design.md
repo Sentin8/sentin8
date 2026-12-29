@@ -66,8 +66,8 @@ incomplete. Live verification of those fixes added F23 and F24 (§3.22.7,
 | F20 | Two `POST /v1/internal/*` routes authenticate nothing (Acme `schedules/run`, App `steps/execute`) | Low | Confirmed (code read) | `sentin8-acme`, `sentin8-app` | §3.20 |
 | F21 | Auth schema: two tables have no RLS, one lacks `FORCE`, and a retired table keeps plaintext key columns | Low | Confirmed (statement scan of every `sql/*.sql`) | `sentin8-auth` | §3.21 |
 | F22 | `smtp_relay` delivers to a tenant-supplied `gateway_url` through the unguarded HTTP client | Medium | Confirmed (code read) | `sentin8-post` | §3.14 |
-| F23 | The egress guard does not inspect a literal-IP host, so a tenant-configured target such as `https://127.0.0.1:9999/...` connects without ever reaching the interior-address check | High | Confirmed (live dispatch reached connect against loopback; hyper-util skips the resolver for literal IPs) | `sentin8-sdk`, `sentin8-post` | §3.22.7 |
-| F24 | Sys `GET /v1/org/{org_id}/memberships` reads Auth tables unqualified under a search path that excludes `auth` (500 `relation "users" does not exist`); the membership-removal deletes are silently discarded | Medium | Confirmed (live 500; zero `auth` grants for the sys role) | `sentin8-sys` | §3.22.8 |
+| F23 | The egress guard does not inspect a literal-IP host, so a tenant-configured target such as `https://127.0.0.1:9999/...` connects without ever reaching the interior-address check | High | Confirmed (live dispatch reached connect against loopback; hyper-util skips the resolver for literal IPs). Fixed: `validate_target` refuses forbidden literal hosts; verified live a loopback gateway is refused. | `sentin8-sdk`, `sentin8-post` | §3.22.7 |
+| F24 | Sys `GET /v1/org/{org_id}/memberships` reads Auth tables unqualified under a search path that excludes `auth` (500 `relation "users" does not exist`); the membership-removal deletes are silently discarded | Medium | Confirmed (live 500; zero `auth` grants for the sys role). Fixed: auth owner endpoints; sys routes through them; verified live 200. | `sentin8-sys` | §3.22.8 |
 
 ---
 
@@ -863,6 +863,16 @@ target, literal or resolved - an `https`-only, literal-IP-forbidding check
 that runs before the connector for any IP host, alongside the existing
 post-resolution refusal, so a forbidden literal address cannot reach connect.
 
+**Implemented (`SECH-23`).** `validate_target` parses the host and refuses a
+literal address that is not admitted (forbidden range, or the operator allow
+list) as an `Address` error before any connector runs; `fetch_with` validates
+its URL too, so an already-built guarded client cannot skip the check. Every
+guarded-client request site in auth, post, flow and ai validates its
+tenant-supplied target eagerly. Unit tests cover the refusal (dotted quad,
+loopback, private, link-local, IPv6, decimal and hex forms) and the
+allow-list admission. Verified live: a loopback `https` gateway is refused
+with `literal-address target 127.0.0.1 is a refused (interior) address`.
+
 #### 3.22.8 Sys memberships handler reads Auth tables across the schema boundary (F24, Medium)
 
 `GET /v1/org/{org_id}/memberships` (`sentin8-sys/src/handlers.rs:3481`)
@@ -890,6 +900,19 @@ membership list scoped to an org (auth already exposes
 as an auth owner-API call rather than a cross-schema DELETE. No unqualified
 read or write of an `auth` relation remains in sys, and a membership-removal
 failure surfaces rather than being discarded.
+
+**Implemented (`SECH-24`).** Auth exposes three owner endpoints:
+`GET /v1/admin/provision/org_memberships` resolves the org's members from
+RBAC under the SYSTEM context, `POST /v1/admin/provision/membership_remove`
+removes one user's role and group memberships across the org's envs plus its
+per-org groups at SYSTEM_ENV_ID, and `POST /v1/admin/provision/teardown`
+removes the access model of an env or an org. Sys `list_memberships`,
+`remove_membership`, `delete_org` and `delete_env` call them (the provisioner
+grows `org_memberships`, `remove_membership`, `teardown_env`, `teardown_org`
+and a target-env-less GET). No unqualified `auth` relationship reference
+remains in sys, and a removal failure surfaces. Verified live:
+`GET /v1/org/{id}/memberships` returns 200 with the org member and the
+removal route answers 204.
 
 ---
 
@@ -969,8 +992,8 @@ Rows use the root `backlog.md` format.
 | SECH-20 | P2 | S | Unauthenticated internal routes (F20): Acme `POST /v1/internal/schedules/run` and App `POST /v1/internal/steps/execute` require a cert-bound M2M caller with the owning service's write scope. Design: `design/sentin8-security-hardening-design.md` §3.22.4 | Done |
 | SECH-21 | P3 | S | Auth schema RLS gaps (F21): `ENABLE` + `FORCE` RLS on `auth.webhook_attempts` and `auth.actor_revocations`, `FORCE` on `auth.role_nesting`, drop `auth.m2m_dcr_credentials` and its grant. Design: `design/sentin8-security-hardening-design.md` §3.22.5 | Done |
 | SECH-22 | P1 | S | F22 / F15 residual: the `smtp_relay` client uses the egress guard for the tenant-supplied `gateway_url`. Design: `design/sentin8-security-hardening-design.md` §3.22.6 | Done |
-| SECH-23 | P0 | M | Egress guard literal-IP bypass (F23): the interior-address refusal runs before the connector for any literal-IP host, not only after DNS resolution, so a tenant target like `https://127.0.0.1:9999/...` is refused. Design: `design/sentin8-security-hardening-design.md` §3.22.7 | Open |
-| SECH-24 | P1 | M | Sys cross-schema membership read (F24): `GET /v1/org/{org_id}/memberships` resolves members through auth's owner API (no unqualified `auth` reads) and membership removal goes through the owner API instead of a discarded cross-schema DELETE. Design: `design/sentin8-security-hardening-design.md` §3.22.8 | Open |
+| SECH-23 | P0 | M | Egress guard literal-IP bypass (F23): the interior-address refusal runs before the connector for any literal-IP host, not only after DNS resolution, so a tenant target like `https://127.0.0.1:9999/...` is refused. Design: `design/sentin8-security-hardening-design.md` §3.22.7 | Done |
+| SECH-24 | P1 | M | Sys cross-schema membership read (F24): `GET /v1/org/{org_id}/memberships` resolves members through auth's owner API (no unqualified `auth` reads) and membership removal goes through the owner API instead of a discarded cross-schema DELETE. Design: `design/sentin8-security-hardening-design.md` §3.22.8 | Done |
 | SECH-11b | P2 | S | F11 reopen: `SignedUrlCodec::verify` still compares with `!=` (`storage.rs:109`); use the MAC's constant-time verify. Design: `design/sentin8-security-hardening-design.md` §3.11 | Done |
 | SECH-9b | P1 | S | F9 residual: the bearer path of `POST /v1/secrets/resolve` skips the consumer binding; decide A7 and enforce it. Design: `design/sentin8-security-hardening-design.md` §3.9 | Done |
 
@@ -1012,9 +1035,9 @@ this document; it did not extend coverage to the vertical groups (the
 Every story in this design is implemented and unit-tested. The re-audit
 findings (§3.22) are implemented and were verified against the running
 fleet, except the two F17 items that remain open - the `GET /v1/session`
-token echo and the `__session` `SameSite=None` cookie (§3.22.1) - and the two
-issues live verification added (F23, F24; §3.22.7, §3.22.8), which are
-tracked as `SECH-23` and `SECH-24`. One row per design section:
+token echo and the `__session` `SameSite=None` cookie (§3.22.1). F23 and F24,
+which live verification added, are also implemented and verified (§3.22.7,
+§3.22.8). One row per design section:
 
 | Section | Where | Notes |
 |---|---|---|
@@ -1034,7 +1057,7 @@ tracked as `SECH-23` and `SECH-24`. One row per design section:
 | §3.14 | `sentin8-sdk` (`core/middleware/src/outbound_fetch.rs`, `core/middleware/src/mtls.rs`), `sentin8-auth`, `sentin8-ai`, `sentin8-flow`, `sentin8-post`, `sentin8-captain` (env propagation), root `Makefile` (`start-conformance`) | One egress guard (`guarded_client` / `apply_egress_guard`) requires `https`, disables redirects, caps size and time, and refuses loopback, private, link-local, unique-local and reserved addresses after DNS resolution; `SENTIN8_EGRESS_ALLOW_CIDRS` admits operator-chosen ranges. The fetch-site inventory is in §3.14. **Re-audit: now fixed** - `smtp_relay` validates and sends its `gateway_url` through the egress guard, and the SNS region is validated (F22, §3.22.6, `SECH-22`). |
 | §3.15 | service `sql/*.sql`, `sentin8-cli/src/migrations/{platform,public_helpers}.sql` | The `sentin8_bypass_rls()` term is removed from every policy and the function is dropped (platform database and bootstrap); the Cron and Secrets policies gain the `sentin8_context_initialized()` term. |
 | §3.16 | `sentin8-cli/src/captain.rs` | `group_root()` anchors the supervisor search at `current_exe()` instead of the caller's working directory; `captain restart` pre-flights the replacement binary and refuses to stop a running fleet when it is missing. |
-| §3.22 | `sentin8-sdk` (`shell/shell/src/lib.rs`, `core/middleware/src/outbound_fetch.rs`), `sentin8-acme`, `sentin8-app`, `sentin8-auth`, `sentin8-storage`, `sentin8-post`, `sentin8-secrets`, `sentin8-cli`, `sentin8-sms` | Re-audit findings F17 - F24 (`SECH-17` - `SECH-24`), `SECH-9b`, `SECH-11b`. Implemented and live-verified: shell CORS is default-deny with an opt-in `with_cors_origins` allow list (F17 partial - the `GET /v1/session` token echo and the `__session` `SameSite=None` cookie are still open, awaiting the OIDC session-management frame check, A10); SMS modem target validation (F18; loopback `tcp_addr`, out-of-root and `..` `device_path` refused); Auth key fallbacks fail closed (F19); Acme `schedules/run` and App `steps/execute` authenticated with owner-granted scopes (F20; both 401 unauthenticated); Auth schema RLS on `webhook_attempts`/`actor_revocations`/`role_nesting` and the retired `m2m_dcr_credentials` dropped (F21; verified in the live database after re-applying the init migration); `smtp_relay` egress guard + SNS region validation (F22; the http scheme and the unresolved credential paths refused); storage constant-time MAC verify (`SECH-11b`; valid URL serves, tampered signature 403); secrets consumer binding on the bearer path (`SECH-9b`; user token on the machine route 403, operator admin reveal 200). Open: the egress guard's literal-IP bypass (F23, `SECH-23`) and the sys cross-schema membership read (F24, `SECH-24`). |
+| §3.22 | `sentin8-sdk` (`shell/shell/src/lib.rs`, `core/middleware/src/outbound_fetch.rs`), `sentin8-acme`, `sentin8-app`, `sentin8-auth`, `sentin8-storage`, `sentin8-post`, `sentin8-secrets`, `sentin8-cli`, `sentin8-sms` | Re-audit findings F17 - F24 (`SECH-17` - `SECH-24`), `SECH-9b`, `SECH-11b`. Implemented and live-verified: shell CORS is default-deny with an opt-in `with_cors_origins` allow list (F17 partial - the `GET /v1/session` token echo and the `__session` `SameSite=None` cookie are still open, awaiting the OIDC session-management frame check, A10); SMS modem target validation (F18; loopback `tcp_addr`, out-of-root and `..` `device_path` refused); Auth key fallbacks fail closed (F19); Acme `schedules/run` and App `steps/execute` authenticated with owner-granted scopes (F20; both 401 unauthenticated); Auth schema RLS on `webhook_attempts`/`actor_revocations`/`role_nesting` and the retired `m2m_dcr_credentials` dropped (F21; verified in the live database after re-applying the init migration); `smtp_relay` egress guard + SNS region validation (F22; the http scheme and the unresolved credential paths refused); storage constant-time MAC verify (`SECH-11b`; valid URL serves, tampered signature 403); secrets consumer binding on the bearer path (`SECH-9b`; user token on the machine route 403, operator admin reveal 200). Open: none. The egress guard's literal-IP bypass (F23, `SECH-23`) and the sys cross-schema membership read (F24, `SECH-24`) are also implemented and live-verified (F23: a loopback `https` gateway is refused before connect; F24: the org memberships endpoint answers 200 and its removal route 204). |
 
 The delivery constraint in §5 still applies to a cross-tree deployment: §3.1,
 §3.2 and §3.7 change SDK-to-service wire contracts, so a production rollout
