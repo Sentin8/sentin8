@@ -673,7 +673,7 @@ restart can never stop the fleet without a replacement.
 A second pass verified every finding above against the code and re-read the
 shared layers the first pass missed (the service shell, the Auth schema and
 the SMS, App and Post fetch paths). Findings F17 - F22 are what it added.
-Nothing in this section is implemented.
+All are implemented except the two F17 items noted below.
 
 #### 3.22.1 Cross-origin read of the Auth session credential (F17, High)
 
@@ -726,14 +726,24 @@ Target state:
    (`sentin8::middleware::cors::cors_config`) pinned to the service's own
    origin(s), matching the BFF rule (§3.3). Services that have no browser
    caller (most of the fleet) get no CORS layer at all.
+   **Implemented** - the shell applies `cors_config(&shell.cors_origins)`
+   with an empty default (deny by default); a service opts in with
+   `with_cors_origins`. No platform browser surface makes a cross-origin
+   request to a shell service (Dash goes through the BFF; the auth-ui is
+   same-origin), so the default-deny posture is what the fleet runs.
 2. `GET /v1/session` stops echoing `session_token`. The browser keeps it from
    the sign-in response body, or the sign-in flow moves the CSRF value to a
    non-credential double-submit cookie.
+   **Open** - the CSRF value is the session token today, and the auth-ui and
+   the conformance tests consume it that way. Moving it needs a separate
+   non-credential CSRF token issued at sign-in and accepted by `check_csrf`
+   on every cookie-authenticated mutation.
 3. `__session` is `SameSite=Strict` on the auth origin unless a flow proves
    a cross-site need (the OIDC session-management frame and silent
    authentication are same-site subresources of the auth host, so `Strict` or
    `Lax` is expected to work; §7 A4 applies the same check to the BFF
    cookies).
+   **Open** - pending the A10 verification.
 
 #### 3.22.2 SMS modem target is tenant-supplied and opened unchecked (F18, Medium)
 
@@ -932,9 +942,10 @@ this document; it did not extend coverage to the vertical groups (the
 
 ## 8. Implementation Status
 
-Every story in this design is implemented and unit-tested, except the three
-rows the re-audit marked partial or not fixed (§3.9, §3.11, §3.14) and the
-not-implemented re-audit section §3.22. One row per design section:
+Every story in this design is implemented and unit-tested. The re-audit
+findings (§3.22) are implemented except two F17 items that remain open - the
+`GET /v1/session` token echo and the `__session` `SameSite=None` cookie
+(§3.22.1). One row per design section:
 
 | Section | Where | Notes |
 |---|---|---|
@@ -946,15 +957,15 @@ not-implemented re-audit section §3.22. One row per design section:
 | §3.6 | `sentin8-acme` (`src/config.rs`, `src/acme.rs`, `src/admin_ui.rs`) | `safe_order_path` / `safe_authz_path` / `safe_cert_dir` validate `[A-Za-z0-9_-]{1,64}` and assert the join stays under its directory; non-record ids are 404. |
 | §3.7 | `sentin8-sdk` (`tls/src/proxy_protocol.rs`, `tls/src/context.rs`, `tls/src/resolver.rs`), `sentin8-proxy` (`src/pipe.rs`, `src/tls_proxy.rs`, `src/header_injector.rs`, `src/server.rs`), `sentin8-auth/src/bot_protection.rs` | `X-Sentin8-Client-Ip` joins the TLS-injected header set: PROXY protocol v2 from a registered proxy instance on L4, the bridge-identity forwarded-address header on L7, the TCP peer otherwise. Auth keys its rate limiter on it and stops reading `X-Forwarded-For` / `X-Real-Ip`. |
 | §3.8 | `sentin8-auth` (`src/mfa.rs`, `src/webhooks.rs`, `src/enterprise_connections.rs`, `DESIGN.md`) | Envelope-only helpers take an explicit master key; XOR path, dev-insecure key, and legacy fallback removed; missing key is a 503 at write and a hard failure at read. |
-| §3.9 | `sentin8-secrets` (`sql/init.sql`, `src/handlers.rs`, `src/admin_ui.rs`, `DESIGN.md`), `sentin8-cli/src/secrets.rs`, `sentin8-secrets/sdk/crates/secrets/src/client.rs` | `secrets.secrets.consumers TEXT[]` (default `{}`); `POST /v1/secrets/resolve` refuses a non-consumer workload with 403; the tenant selector stays an operator-only path; `PUT` and the admin form carry consumers; the read audit records the real caller service; the client SDK gains `put_with_consumers`. **Re-audit: partial** - the consumer check runs only on the certificate path; the bearer path (`handlers.rs:885`) skips it. Tracked as `SECH-9b`. |
+| §3.9 | `sentin8-secrets` (`sql/init.sql`, `src/handlers.rs`, `src/admin_ui.rs`, `DESIGN.md`), `sentin8-cli/src/secrets.rs`, `sentin8-secrets/sdk/crates/secrets/src/client.rs` | `secrets.secrets.consumers TEXT[]` (default `{}`); `POST /v1/secrets/resolve` refuses a non-consumer workload with 403; the tenant selector stays an operator-only path; `PUT` and the admin form carry consumers; the read audit records the real caller service; the client SDK gains `put_with_consumers`. **Re-audit (now fixed)** - the consumer check runs on both resolve paths (certificate and M2M bearer); a user or delegated token is refused 403 there and reveals through the audited admin reveal route; the CLI `resolve` action moved to that admin reveal route. Tracked as `SECH-9b`. |
 | §3.10 | `sentin8-cli/src/migrations/platform.sql`, `public_helpers.sql`, `vertical_substrate.sql`, service `sql/` files, `scripts/check-security-definer.py`, root `Makefile` | Setting-only RLS helpers are `SECURITY INVOKER`; every remaining `SECURITY DEFINER` function pins `search_path = <schema>, public, pg_temp`; `sentin8_outbox_unrelayed_envs` resolves the calling role's schema from `pg_roles.rolconfig` (via `session_user`); `make lint-security-definer` runs the check script in `make test`. |
-| §3.11 | `sentin8-storage/src/storage.rs`, `DESIGN.md` | Signed-URL verification compares the decoded HMAC bytes, not the encoded strings. **Re-audit: not fixed** - `storage.rs:109` still uses `!=`; tracked as `SECH-11b`. |
+| §3.11 | `sentin8-storage/src/storage.rs`, `DESIGN.md` | Signed-URL verification compares the decoded HMAC bytes, not the encoded strings. **Re-audit: now fixed** - `Hmac::verify_slice` replaces the `!=` compare (`storage.rs`); tracked as `SECH-11b`. |
 | §3.12 | `sentin8-console-auth` (`src/identity.rs`, `src/flow.rs`, `src/server.rs`, `DESIGN.md`) | Requires `sys:admin` scope on the issued token and a verified email; session and pending cookies gained `Secure`. |
 | §3.13 | `sentin8-captain/src/server.rs`, `sentin8-proxy/src/server.rs` | Permissive CORS layers removed from both management APIs. |
-| §3.14 | `sentin8-sdk` (`core/middleware/src/outbound_fetch.rs`, `core/middleware/src/mtls.rs`), `sentin8-auth`, `sentin8-ai`, `sentin8-flow`, `sentin8-post`, `sentin8-captain` (env propagation), root `Makefile` (`start-conformance`) | One egress guard (`guarded_client` / `apply_egress_guard`) requires `https`, disables redirects, caps size and time, and refuses loopback, private, link-local, unique-local and reserved addresses after DNS resolution; `SENTIN8_EGRESS_ALLOW_CIDRS` admits operator-chosen ranges. The fetch-site inventory is in §3.14. **Re-audit: partial** - `smtp_relay` uses the unguarded client (F22, §3.22.6, tracked as `SECH-22`). |
+| §3.14 | `sentin8-sdk` (`core/middleware/src/outbound_fetch.rs`, `core/middleware/src/mtls.rs`), `sentin8-auth`, `sentin8-ai`, `sentin8-flow`, `sentin8-post`, `sentin8-captain` (env propagation), root `Makefile` (`start-conformance`) | One egress guard (`guarded_client` / `apply_egress_guard`) requires `https`, disables redirects, caps size and time, and refuses loopback, private, link-local, unique-local and reserved addresses after DNS resolution; `SENTIN8_EGRESS_ALLOW_CIDRS` admits operator-chosen ranges. The fetch-site inventory is in §3.14. **Re-audit: now fixed** - `smtp_relay` validates and sends its `gateway_url` through the egress guard, and the SNS region is validated (F22, §3.22.6, `SECH-22`). |
 | §3.15 | service `sql/*.sql`, `sentin8-cli/src/migrations/{platform,public_helpers}.sql` | The `sentin8_bypass_rls()` term is removed from every policy and the function is dropped (platform database and bootstrap); the Cron and Secrets policies gain the `sentin8_context_initialized()` term. |
 | §3.16 | `sentin8-cli/src/captain.rs` | `group_root()` anchors the supervisor search at `current_exe()` instead of the caller's working directory; `captain restart` pre-flights the replacement binary and refuses to stop a running fleet when it is missing. |
-| §3.22 | not implemented | Re-audit findings F17 - F22 (`SECH-17` - `SECH-21`). F17 (cross-origin Auth session read) is the highest and blocks the "no cross-origin credentialed read" invariant on the whole shell. |
+| §3.22 | `sentin8-sdk` (`shell/shell/src/lib.rs`, `core/middleware/src/outbound_fetch.rs`), `sentin8-acme`, `sentin8-app`, `sentin8-auth`, `sentin8-storage`, `sentin8-post`, `sentin8-secrets`, `sentin8-cli`, `sentin8-sms` | Re-audit findings F17 - F22 (`SECH-17` - `SECH-22`), `SECH-9b`, `SECH-11b`. Implemented: shell CORS is default-deny with an opt-in `with_cors_origins` allow list (F17 partial - the `GET /v1/session` token echo and the `__session` `SameSite=None` cookie are still open, awaiting the OIDC session-management frame check, A10); SMS modem target validation (F18); Auth key fallbacks fail closed (F19); Acme `schedules/run` and App `steps/execute` authenticated with owner-granted scopes (F20); Auth schema RLS on `webhook_attempts`/`actor_revocations`/`role_nesting` and the retired `m2m_dcr_credentials` dropped (F21); `smtp_relay` egress guard + SNS region validation (F22); storage constant-time MAC verify (`SECH-11b`); secrets consumer binding on the bearer path (`SECH-9b`). |
 
 The delivery constraint in §5 still applies to a cross-tree deployment: §3.1,
 §3.2 and §3.7 change SDK-to-service wire contracts, so a production rollout
