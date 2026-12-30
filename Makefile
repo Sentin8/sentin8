@@ -679,16 +679,15 @@ conformance-acme-upstream: ## Rig mode: upstream CA for declared externals (CONF
 	@echo "  next: make start-conformance && make conformance-up"
 
 # Conformance rig fleet posture (auth DESIGN §9a.2 step 3): the suite
-# Java client cannot speak the post-quantum TLS transport or verify
-# ML-DSA-65 JOSE, so a rig run starts the platform in CLASSICAL mode
-# (TLS 1.2/1.3 + RSA/ECDSA certs, RS256 JWTs) with the FAPI cipher
-# profile and the RFC 8705 self-signed client-cert surface. `make start`
-# below keeps whatever ../.env declares (production posture).
-start-conformance: ## Start the platform fleet in the rig posture (classical TLS + FAPI ciphers + self-signed client certs)
+# Java client verifies RS256 JOSE (the default signing family), the FAPI
+# cipher profile applies, and the RFC 8705 self-signed client-cert surface
+# is enabled. The transport is TLS 1.3 only (`exclusive` internal,
+# `hybrid` edge) - there is no classical transport mode any more. `make
+# start` below keeps whatever ../.env declares (production posture).
+start-conformance: ## Start the platform fleet in the rig posture (FAPI ciphers + self-signed client certs)
 	@test -f ../.env || { echo 'No ../.env — copy ../.env.example first.'; exit 1; }
 	@$(call ingress_port_check)
 	@$(MAKE) --no-print-directory infra-up
-	export SENTIN8_TLS_PQ_MODE=classical; \
 	export SENTIN8_TLS_CIPHER_PROFILE=fapi; \
 	export SENTIN8_MTLS_CLIENT_AUTH=self_signed; \
 	export SENTIN8_TLS_CLIENT_AUTH=self_signed; \

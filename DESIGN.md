@@ -562,10 +562,11 @@ Three measured constraints decide the resolution:
    while leaving the token family PQ.
 
 Constraint 3 is the decisive one, and it also exposes a live inconsistency
-worth its own story: `jwks.rs::active_signing_alg()` returns `RS256` when
-`SENTIN8_TLS_PQ_MODE=classical`, yet the seeded platform row pins
-`signing_alg='MLDSA65'` and the published JWKS is ML-DSA only. On this
-`classical` fleet the profile overrides the mode-derived default.
+worth its own story: `jwks.rs::active_signing_alg()` once returned `RS256`
+when the transport was `classical`, yet the seeded platform row pinned
+`signing_alg='MLDSA65'` and the published JWKS was ML-DSA only. The signing
+family is now its own selection (`SENTIN8_AUTH_SIGNING_ALG`, default RS256)
+and the `classical` transport mode is retired.
 
 ##### Resolution (open)
 
@@ -916,7 +917,8 @@ warning on timeout - never a boot hang (D6).
   chain (SLH-DSA root / ML-DSA-65 intermediate + leaves); a browser-reached
   name is ECDSA because Chromium on this build cannot verify an ML-DSA
   chain (measured live). `SENTIN8_TLS_PQ_MODE` selects only key-exchange
-  groups and TLS versions, and the JWT signing family is its own selection
+  groups and TLS versions (TLS 1.3 only; `classical` is retired), and the
+  JWT signing family is its own selection
   (auth DESIGN §9a.9a) - one knob never selects a strength posture for
   three independent surfaces. Both CA hierarchies are always ensured and
   both roots are published in the platform CA bundle.

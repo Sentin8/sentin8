@@ -189,8 +189,7 @@ AUTH_HOST="${SENTIN8_SENTIN8_AUTH_URL:-https://auth.ops.sys.${DOMAIN_SUFFIX}}"
 if ! curl -sk -o /dev/null --max-time 5 "$AUTH_HOST/v1/health" 2>/dev/null \
    && ! getent hosts "auth.ops.sys.${DOMAIN_SUFFIX}" >/dev/null 2>&1; then
   log "platform not reachable at $AUTH_HOST - start it first:"
-  log "  make start   (from $ROOT; classical mode for rig runs:"
-  log "               SENTIN8_TLS_PQ_MODE=classical in the root .env)"
+  log "  make start   (from $ROOT; TLS 1.3 only - no classical mode)"
   exit 1
 fi
 

@@ -13,12 +13,11 @@
 
 - Docker + Compose plugin.
 - `127.0.0.1 localhost.emobix.co.uk` in `/etc/hosts`.
-- The local platform running (`make start` from `sentin8/`) **in
-  classical mode** so the suite's Java client can talk to it:
-  `SENTIN8_TLS_PQ_MODE=classical` in the root `.env` for rig runs
-  (the platform's emergency-rollback mode: TLS 1.2/1.3 classical
-  groups + RS256 JWT signing - the same protocol logic, suite-visible
-  algorithms).
+- The local platform running (`make start` from `sentin8/`). The
+  transport is TLS 1.3 only (`exclusive` internal, `hybrid` edge - the
+  edge keeps a classical key-exchange fallback for the suite's Java
+  client). The default RS256 signing family is what the suite verifies
+  (the `SENTIN8_AUTH_SIGNING_ALG` override stays available).
 - The Acme root CA trusted by the suite's Java runtime: import
   `~/.sentin8/secrets/acme-ca/root-ca.crt` into the server container
   truststore, or run `make conformance-ca` to bake it into a derived
