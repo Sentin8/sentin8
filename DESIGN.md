@@ -909,6 +909,17 @@ warning on timeout - never a boot hang (D6).
   the ineligible class stays on disk for a flip back, and the on-demand
   path mints the other class into its own directory (acme DESIGN §4.1b,
   sdk tls README §6.5).
+- **Every internal identity is post-quantum; the edge is a compatibility
+  boundary.** The certificate family is a property of the PLANE, never of
+  the transport mode (acme DESIGN §4.1d): a service hostname, workload mTLS
+  pair, infra pair, or ACME's own `-tls` pair is always minted from the PQ
+  chain (SLH-DSA root / ML-DSA-65 intermediate + leaves); a browser-reached
+  name is ECDSA because Chromium on this build cannot verify an ML-DSA
+  chain (measured live). `SENTIN8_TLS_PQ_MODE` selects only key-exchange
+  groups and TLS versions, and the JWT signing family is its own selection
+  (auth DESIGN §9a.9a) - one knob never selects a strength posture for
+  three independent surfaces. Both CA hierarchies are always ensured and
+  both roots are published in the platform CA bundle.
 - **Registration is restart-free.** A vertical enrolled while the fleet
   runs must be resolvable, routable and mintable with no service
   restarted: `vertical enroll` merges the catalog into the live captain
