@@ -255,8 +255,28 @@ capability, with its own priority, estimate, status, and design reference).
 | BFF-OWNER-1 | P0 | S | `GET /v1/resolve/hostname` reports `service: sentin8:web` for the `bff.` form of an app-instance hostname, so `sentin8:bff` cannot obtain a leaf for the host it fronts: `entitled()` compares the terminating `sentin8-bff-tls` workload against `mapping_service_dash("sentin8:web")` and refuses the order 403 (`this workload is not entitled to the requested hostname`), while loopback traffic reaches the BFF over L4 passthrough and the BFF terminates its own TLS. The proxy already compensated locally (`domain_resolver::app_instance_service`), which is the same rule stated twice. Answer the fronting service at the source: Sys returns `sentin8:bff` for a `bff.`-prefixed app-instance hostname and `sentin8:web` otherwise, so routing and entitlement compare one value. Design: `sentin8-sys/DESIGN.md` resolver row, `sentin8-proxy/DESIGN.md` §8 invariant 11 | Done (owner answer + proxy comment; pinned by the `resolver_finds_an_app_by_the_address_its_current_domain_implies` table) |
 | PORTRESERVE-1 | P0 | S | A port reservation never blocked a second caller, so parallel upgrades were handed the same port. `scaler::reserve_free_port` annotated its `SET ... NX EX` reply as `Option<()>`, which binds glide's reply type `RV` to the unit type - and `FromValkeyValue for ()` accepts EVERY reply including nil - so `.ok()` was `Some(())` for a lost NX too and `acquired.is_some()` was always true. Observed live: six parallel `upgrade-instance` of the real8 services, five of them allocated port 8044; four children died binding it and the bind-failed re-seat aliased their rows onto the live holder's pid. Type the reply as `Option<String>` (`Some("OK")` when won, `None` on nil). Design: `sentin8-captain/DESIGN.md` §8 invariant 9 (port reservation), `sentin8-captain/README.md` | Done (reply typed `Option<String>` + `.ok().flatten()`; pinned by `port_reservation_reply_distinguishes_nil_from_ok`) |
 | BINDSEAT-1 | P0 | S | The bind-failed re-seat adopted a port holder of a DIFFERENT service. `supervisor::reap_and_classify` re-seated a dead child's row onto whatever process listened on the port without checking the holder's binary, so after the port collision above four dead rows (accounts, mls, valuation, geo) all claimed floorplan's live pid: the monitor then probes each aliased row as its own service and the next failure kills the healthy holder. Confirm `is_expected_binary` for the row's service before adopting; a foreign holder logs the collision and leaves the row to the terminal `BindFailed` path. Design: `sentin8-captain/DESIGN.md` §5.10.2 seam 7 (invariants DUP-7, DUP-8) | Done (`expected_binary_for` + `is_expected_binary` guard; recovery for the already-corrupted rows was the stale-row removal the ambiguity guard names, then `captain start`) |
+| REGFRESH-1 | P0 | S | One unresponsive health probe stalls the sequential monitor sweep past the consumers' 30s `HEALTH_FRESHNESS_S` gate, so the proxy sees zero Active instances for a service and refuses every connection - including the acme traffic the stalled service is waiting on. The captain now runs a freshness heartbeat that re-stamps only confirmed-healthy Active rows. `sentin8-captain` DESIGN 5.10.5, `monitor::heartbeat_eligible`, `store::refresh_last_health_check`, `SENTIN8_CAPTAIN_HEALTH_HEARTBEAT_S` (default 5s). |
 
 ## Done
+
+- **REGFRESH-1** (P0, S) - A single unresponsive health probe cost the monitor
+  sweep `HEALTH_TIMEOUT_MS` x its retry-once (up to 30s), so every other
+  registry row aged past the consumers' `HEALTH_FRESHNESS_S` (30s) and the
+  proxy reported `no Active instances for service` for the whole fleet. That
+  closed a self-sustaining loop: the stalled service was usually waiting on
+  its own on-demand TLS leaf, and the leaf fetch rides the same proxy. The
+  captain now runs a freshness heartbeat every `health_heartbeat_s`
+  (`SENTIN8_CAPTAIN_HEALTH_HEARTBEAT_S`, default 5s) that re-stamps only
+  rows the monitor has already confirmed `Active` with a live pid, from
+  `store::refresh_last_health_check`, which re-reads before writing and never
+  revives a removed/restarted row. Verified live on 2026-12-29: registry max
+  staleness dropped from ~34s (sawtooth against the 30s gate) to 0-3s across a
+  two-minute observation, zero `no Active instances` gaps in the proxy log
+  since the reload, and the chain8 operator suite (40 scenarios) passed 40/40
+  in 4.7m, down from 6.7m with warm-up failures. Covered by
+  `tests/integration.rs::heartbeat_candidates_are_confirmed_active_rows_only`
+  and `tests/live.rs::freshness_heartbeat_stamps_active_rows_only` /
+  `..::freshness_heartbeat_never_revives_a_removed_row`.
 
 - **OIDF certification battery: 19/19 families GREEN** (2026-11-21, 14 wire-verified passes on the wallet family alone). The wallet-campaign closure: the wallet8-sdk verifier_info tolerance (the ecosystem object form never rejects - 5.11), the holder's dc_api access_denied channel for the unsatisfiable-DCQL refusal (App. A.4 - no back-channel endpoint), the intake placeholder fixes (shared ledger, the yield gate, both id-marker forms, the bare-dataUri image POST, the fresh terminality re-read), the 5.1-conformant verifier_info seed, and the honest rical drop. The final pass: 138 modules terminal, 0 FAILED/INTERRUPTED. The user-facing error strings carry no spec references (the design docs map sections). Commits: wallet8-sdk f0e57bb, wallet8-holder cc72d5f, sentin8-auth-oidf 427b8a1 (all pushed).
 
