@@ -346,9 +346,17 @@ infra-pgadmin: ## Dev infra: bring up the pgAdmin 4 console (SSO) on 127.0.0.1:5
 	@# an idempotent UPSERT (it applies --admin even while printing "User
 	@# already exists"). Best-effort: a failure warns, the console still
 	@# signs in, only without server-manage rights.
+	@# The container starts before `pgadmin4.db` exists; setup.py needs it.
+	@# Wait for the healthcheck (which implies the DB is created) rather
+	@# than racing the first boot.
 	@email=$$(grep -h '^CONSOLE_AUTH_ADMIN_EMAIL=' ../.env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '\r'); \
 	email=$${email:-a@m.n}; \
 	if docker inspect sentin8-pgadmin >/dev/null 2>&1; then \
+		i=0; while [ $$i -lt 30 ]; do \
+			state=$$(docker inspect --format '{{.State.Health.Status}}' sentin8-pgadmin 2>/dev/null); \
+			[ "$$state" = "healthy" ] && break; \
+			sleep 1; i=$$((i+1)); \
+		done; \
 		if docker exec sentin8-pgadmin /venv/bin/python /pgadmin4/setup.py \
 			add-external-user "$$email" --auth-source webserver --admin >/dev/null 2>&1; then \
 			echo "→ console admin promoted: $$email"; \
@@ -356,6 +364,23 @@ infra-pgadmin: ## Dev infra: bring up the pgAdmin 4 console (SSO) on 127.0.0.1:5
 			echo "WARN: could not promote '$$email' (console still signs in as a non-admin User)." >&2; \
 			echo "      Promote by hand: docker exec sentin8-pgadmin /venv/bin/python /pgadmin4/setup.py add-external-user $$email --auth-source webserver --admin" >&2; \
 		fi; \
+	fi
+	@# Preload the fleet server for THIS operator. A shared server cannot
+	@# carry the certificate identity: pgAdmin's create_shared_server strips
+	@# the client-file connection parameters (sslcert/sslkey/sslrootcert/
+	@# passfile) and nulls the username for non-owners, so connecting answers
+	@# "Please enter the server details to connect". Each operator therefore
+	@# gets their own row loaded from servers.json; --replace keeps it
+	@# idempotent.
+	@email=$$(grep -h '^CONSOLE_AUTH_ADMIN_EMAIL=' ../.env 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '\r'); \
+	email=$${email:-a@m.n}; \
+	if docker exec sentin8-pgadmin /venv/bin/python /pgadmin4/setup.py \
+		load-servers /pgadmin4/servers.json --user "$$email" \
+		--auth-source webserver --replace >/dev/null 2>&1; then \
+		echo "→ console server preloaded for: $$email"; \
+	else \
+		echo "WARN: could not preload the fleet server for '$$email' (the console opens with an empty server list)." >&2; \
+		echo "      Preload by hand: docker exec sentin8-pgadmin /venv/bin/python /pgadmin4/setup.py load-servers /pgadmin4/servers.json --user $$email --auth-source webserver --replace" >&2; \
 	fi
 
 infra-pgadmin-sso-reset: ## Dev infra: re-register the console's OAuth client (after a domain/port change)

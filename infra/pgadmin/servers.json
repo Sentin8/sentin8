@@ -10,14 +10,11 @@
       "SSLMode": "verify-full",
       "Comment": "Certificate identity (group DESIGN 3.2): no password. pgAdmin presents the m2m-postgres-ops leaf, which pg_ident maps to role sentin8.",
       "ConnectionParameters": {
-        "sslcert": "/certs/postgres-ops.crt",
-        "sslkey": "/certs/postgres-ops.key",
-        "sslrootcert": "/ca/root-ca.crt",
-        "sslmode": "verify-full",
-        "host": "postgres",
-        "port": 5432,
-        "dbname": "sentin8",
-        "user": "sentin8"
+        "sslcert": "sentin8-tls:/postgres-ops.crt",
+        "sslkey": "sentin8-tls:/postgres-ops.key",
+        "sslrootcert": "sentin8-ca:/root-ca.crt",
+        "passfile": "sentin8-console:/pgadmin.passfile",
+        "sslmode": "verify-full"
       }
     }
   }

@@ -72,11 +72,14 @@ A domain change is a fleet reset, not an override: `make stop`,
 
 ### Optional: the pgAdmin console
 
-`make infra-up` also brings up a loopback-only pgAdmin 4 at
-`http://127.0.0.1:5050/` (skip it with `PGADMIN_DISABLE=1`). Sign-in is
-platform SSO - there is no static console password. Its OAuth client is
-minted by Dynamic Client Registration against this tree's auth, and every
-URL it uses derives from `SENTIN8_DOMAIN` in the tree-root `.env`.
+`make infra-up` also brings up a loopback-only pgAdmin 4 behind the
+`sentin8-console-auth` forward-auth front at
+`http://127.0.0.1:5051/` (skip it with `PGADMIN_DISABLE=1`). Sign-in is
+platform SSO - there is no console password anyone can use. The front
+performs the FAPI authorization-code round trip against this tree's auth
+(PAR + PKCE + DPoP), opens the pgAdmin session through pgAdmin's `webserver`
+auth source, and proxies the console behind a signed cookie. Every URL it
+uses derives from `SENTIN8_DOMAIN` in the tree-root `.env`.
 
 ```bash
 make infra-pgadmin              # (re)configure SSO + start the console
@@ -84,10 +87,13 @@ make infra-pgadmin-sso-reset    # re-register after a domain or port change
 make infra-reset-pgadmin        # wipe console state (re-reads servers.json)
 ```
 
-The generated state lives under `~/.sentin8/pgadmin/` (the state home) and is gitignored. It is
-revalidated on every run: a stored client is reused only when its recorded
-domain/redirect still match AND the recorded issuer still answers discovery
-- otherwise it is re-registered. Design: `DESIGN.md` §3.2.5.
+The generated state lives under `~/.sentin8/console-auth/` (the state home)
+and is gitignored. It is revalidated on every run: a stored registration is
+reused only when its recorded domain/redirect still match AND the recorded
+issuer still answers discovery - otherwise it is re-registered. The same
+directory carries `config_system.py` (pgAdmin's webserver-auth config) and
+`bootstrap-password` (the image's first-boot check; its `internal` auth
+source is disabled, so it cannot sign in). Design: `DESIGN.md` §3.2.5.
 
 A single-repo team never needs this folder's Makefile - clone e.g.
 `sentin8-auth` alone; `cargo build` fetches the SDK pin and builds. Vertical
