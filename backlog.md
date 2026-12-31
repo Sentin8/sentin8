@@ -273,6 +273,10 @@ capability, with its own priority, estimate, status, and design reference).
 | OPSCHAIN-1 | P0 | S | Runtime-registered service-admin roles never reach the platform operator: `vertical enroll` records them in `sys.vertical_admin_scopes` but never creates the `auth.roles` row or the nesting edge under `sentin8:sys:admin`, so a platform admin (`a@m.n`) resolves no `sentin8:infer:*` / `sentin8:ai:*` / `sentin8:command:*` scope and every service-admin surface 403s. Enroll upserts each runtime role into the SYSTEM realm and nests it under the operator marker (operator-chain roles keep their own permission sets; no tenant role is nested). Design: `sentin8-cli/DESIGN.md` §4.2a, `sentin8-auth/DESIGN.md` §8 inv 21 | Done |
 | INFER-PROV-1 | P1 | S | Sentin8:AI has no `infer` provider row, so the fleet's own runtime is never selected: `POST /v1/responses` with `model: infer/<name>` answers 422 "provider 'infer' is not configured" even with an active model. AI boot ensures the platform `sys/ops` `infer` row exists (`https://infer.ops.sys.<domain>`, `credential_ref = cert://in-fleet`, `region = global`), never overwriting an existing row, and `credential_from_ref` maps `cert://` to an empty bearer without the missing-secret warning (the `ai-proxy` certificate is the edge identity). Design: `sentin8-ai/DESIGN.md` §4.5, §4.6, §8 inv 16-17 | Done |
 | E2E-AIDRIVEN-1 | P1 | S | No journey drives a model-backed product step through the fleet's own runtime: the Command Center turn and the AI Responses path are untested end to end. A UI-only spec opens the target-bound Command Center, submits a turn for `infer/<active model>`, and asserts the accepted draft revision, `open_questions` array, and preserved blueprint target; a second spec asserts an Responses turn through the BFF naming the `infer` route, with honest no-model skips per invariant 15. Design: `sentin8-e2e/DESIGN.md` §4 inv 17 | Done |
+| INFER-GPU-1 | P1 | M | The live inference baseline is a 0.5B CPU-only model: the infer binary is built without the CUDA feature, the operator model is too small to satisfy the Command Center's structured-blueprint contract, and the Storage upload cap (8 GiB) refuses a larger weight file. Build `sentin8-infer` with the CUDA backend (`make build-infer-cuda`), raise the Storage object body cap default to 16 GiB, and enroll + activate `Qwen2.5-14B-Instruct` (`qwen2` family, `q4_k`, 16K declared context) as the platform reference model, retiring the 0.5B after the swap. Design: `sentin8-infer/DESIGN.md` §9, `sentin8-storage/DESIGN.md` §8 inv 10 | Done |
+| INFER-CUDAFEAT-1 | P0 | S | A CUDA-built `sentin8-infer` probed the device correctly and then failed the first forward with "no cuda implementation for rms-norm": the service's `cuda` feature enabled only `candle-core/cuda`, while candle-nn's custom ops (rms-norm, layer-norm, softmax) and candle-transformers' quantized models carry their own `cuda` feature. Fan `cuda`/`metal` out to all three candle crates. Design: `sentin8-infer/DESIGN.md` §2 | Done |
+| INFER-CUDATHREAD-1 | P0 | S | CUDA generation alternated ok/fail (every other completion returned 0 tokens): a CUDA context is thread-bound and cudarc's `CudaSlice::drop` frees device memory WITHOUT binding the context, recording a sticky `CUDA_ERROR_INVALID_CONTEXT` that the next `check_err` surfaces. Generation runs on a per-request `infer-gen` thread and embeddings on a blocking-pool thread; add `device::bind_thread` and call it at every tensor-touching thread boundary (generation, embed, model load, swap). Design: `sentin8-infer/DESIGN.md` §8 inv 11 | Done |
+| STOR-BIGOBJ-1 | P0 | S | A multi-GB weight artifact could neither be uploaded nor fetched: the object route body limit defaulted to 8 GiB, and `StorageClient` held only the bounded mTLS transport (10s TOTAL request timeout covering the whole body stream), so the 9 GB download (~35s) aborted with "error decoding response body". Raise the default cap to 16 GiB and add a streaming transport on the same workload identity for object payloads (`get`/`put`/`put_if_absent`), cut `storage-sdk-v1.0.5`. Design: `sentin8-storage/DESIGN.md` §5, §8 inv 10 | Done |
 
 ## Done
 - **OPSCHAIN-1** (P0, S) - `vertical enroll` recorded runtime service-admin roles in
@@ -301,6 +305,19 @@ capability, with its own priority, estimate, status, and design reference).
 - **AI-ERRCLASS-1** (P0, S) - provider adapters classify by HTTP status before JSON parsing.
 - **CMD-CLARIFY-1** (P1, S) - Command Center clarification turn (no blueprint change advances
   no revision) + fence-tolerant proposal parse + schema-explicit instruction.
+- **INFER-GPU-1** (P1, M) - CUDA inference baseline live: `sentin8-infer` builds with
+  `make build-infer-cuda`, Storage admits a 16 GiB object, and `Qwen2.5-14B-Instruct`
+  (`qwen2`, `q4_k`, 16K) holds the active chat seat on the RTX 4090 (~13 GB VRAM,
+  ~50 tok/s; 0.5B at ~210 tok/s); the 0.5B model is retired. AI -> Infer and the Command
+  Center structured-blueprint turn both answer with the 14B.
+- **INFER-CUDAFEAT-1** (P0, S) - the `cuda` feature now fans out to candle-core, candle-nn
+  and candle-transformers (rms-norm et al were compiled CPU-only, failing the first forward).
+- **INFER-CUDATHREAD-1** (P0, S) - `device::bind_thread` binds the CUDA context on every
+  tensor-touching thread (generation, embed, load, swap); the alternating ok/fail
+  `CUDA_ERROR_INVALID_CONTEXT` is gone.
+- **STOR-BIGOBJ-1** (P0, S) - Storage object cap default 16 GiB plus a streaming client
+  transport for object payloads (`storage-sdk-v1.0.5`), so a multi-GB weight artifact
+  uploads and downloads.
 
 - **SUBGRANT-1** (P0, S) - A fresh vertical bootstrap granted its service roles
   NOTHING on the `sys` schema. `VERTICAL_SUBSTRATE_SQL` grants every
